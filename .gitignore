@@ -1,0 +1,18 @@
+node_modules/
+work/
+*.tsbuildinfo
+.DS_Store
+# Keys: never commit these.
+.env
+.env.*
+!.env.example
+# Your own list of areas.
+places/areas.json
+# Music and video. Their links and licenses are in shorts/music.json, the files never are.
+shorts/music/
+*.mp3
+*.m4a
+*.wav
+*.mp4
+*.mov
+*.webm

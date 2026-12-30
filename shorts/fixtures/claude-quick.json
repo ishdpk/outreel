@@ -1,0 +1,38 @@
+{
+  "model": "claude-sonnet-5-6",
+  "id": "msg_sample_quick",
+  "type": "message",
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "sample"
+    },
+    {
+      "type": "text",
+      "text": "{\"title\":\"Brooklyn Bridge at sunrise\",\"mood\":\"calm\",\"segments\":[{\"screenText\":\"Set the alarm for this one\",\"query\":\"Brooklyn Bridge sunrise New York\",\"backupQuery\":\"New York bridge at sunrise\",\"mustShow\":\"A large bridge over water with a soft orange or pink sky behind it.\",\"placeId\":null,\"placesNamed\":[],\"clips\":[1]},{\"screenText\":\"Morning light on Brooklyn Bridge\",\"query\":\"Brooklyn Bridge walkway morning New York\",\"backupQuery\":\"New York bridge walkway morning\",\"mustShow\":\"A pedestrian walkway on a bridge with cables or railings, lit by low warm sunlight.\",\"placeId\":\"ca930aec-061f-4f5c-8e2e-701f24459466\",\"placesNamed\":[\"Brooklyn Bridge\"],\"clips\":[2]},{\"screenText\":\"Stay while the sky changes\",\"query\":\"New York skyline sunrise river\",\"backupQuery\":\"New York skyline dawn over water\",\"mustShow\":\"City buildings across water under a pale dawn sky.\",\"placeId\":null,\"placesNamed\":[],\"clips\":[3]}]}"
+    }
+  ],
+  "container": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 1577,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 466,
+    "output_tokens_details": {
+      "thinking_tokens": 101
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+  },
+  "diagnostics": null
+}

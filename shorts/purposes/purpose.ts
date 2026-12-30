@@ -1,11 +1,26 @@
 // What makes one kind of short different from another. The stages are shared, and ask the purpose for
-// the rest: its words for Claude and Gemini, and whether it is about a city.
+// the rest: its words for Claude and Gemini, whether it is about a city, and what else can be asked for.
 
 import { ShortsError } from '../lib/errors.ts';
+import { food } from './food.ts';
 import { travel } from './travel.ts';
 
 export const PURPOSES = ['travel', 'food', 'entertainment'] as const;
 export type PurposeName = (typeof PURPOSES)[number];
+
+/** A yes-or-no question only this purpose asks Gemini about a clip. Any answer but `good` rejects it, for every shot. */
+export type OwnQuestion = { name: string; ask: string; good: boolean; problem: string };
+
+/** One thing a person can add to the topic. It steers the search, and no clip is dropped for it. */
+export type Choice = {
+  /** Its name on the command line, without the dashes. */
+  option: ChoiceOption;
+  label: string;
+  /** What to search for with each value, and which words in a clip's text show that it fits. */
+  values: Record<string, string[]>;
+};
+export const CHOICE_OPTIONS = ['setting'] as const;
+export type ChoiceOption = (typeof CHOICE_OPTIONS)[number];
 
 export type Purpose = {
   name: PurposeName;
@@ -29,14 +44,29 @@ export type Purpose = {
     music: string[];
   };
   /** Goes into Gemini's instructions, in prompts/footage-check.ts. */
-  check: { kind: string; viewers: string };
+  check: { kind: string; viewers: string; questions: OwnQuestion[] };
   /** Words this purpose may not put on screen, on top of those that no short may. */
   claims: RegExp | null;
+  /** Names with a capital that are fine on screen, although our code would take them for places. */
+  names: RegExp | null;
+  /** How clips of a topic are found when there is no city. Null with one. */
+  topic: {
+    /** Added to the topic for a second search. */
+    search: string;
+    /** Words that say nothing about which clips fit. */
+    vague: string[];
+    choice: Choice;
+  } | null;
 };
 export type Purposes = Partial<Record<PurposeName, Purpose>>;
 
 /** The ones that are built. */
-export const purposes: Purposes = { travel };
+export const purposes: Purposes = { travel, food };
+
+/** What to search for with the choice a person made, best first. Empty if there is none. */
+export function choiceWords({ choice }: { choice?: string | null }, { topic }: Purpose): string[] {
+  return (choice && topic?.choice.values[choice]) || [];
+}
 
 /** Shorts from before there were purposes are travel. Tests bring their own list. */
 export function purposeOf({ purpose = 'travel' }: { purpose?: PurposeName }, from: Purposes = purposes): Purpose {

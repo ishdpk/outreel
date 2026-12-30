@@ -47,6 +47,11 @@ export type Verdict = z.infer<typeof Verdict>;
 /** The answers about places, as if nothing was seen, for a short without a city. Those questions aren't asked then. */
 const NO_PLACE = { landmarks: [], couldBeCity: true, recognizesCity: false, cityClue: '', confirmsPlace: false };
 const PlainVerdict = Verdict.omit({ landmarks: true, couldBeCity: true, recognizesCity: true, cityClue: true, confirmsPlace: true });
+/** The answers without a city, with those to the purpose's own questions. */
+const plainVerdictFor = ({ check }: Purpose) =>
+  PlainVerdict.extend(Object.fromEntries(check.questions.map(({ name }) => [name, z.boolean()]))) as unknown as z.ZodType<z.infer<typeof PlainVerdict>>;
+/** `own` is what the purpose's own questions found wrong. */
+type Judged = Verdict & { own?: string[] };
 /** The signs come first, so that Gemini has to look for them. */
 export const LogoCheck = z.object({ signs: z.array(z.string()), logos: z.boolean(), reason: z.string() });
 
@@ -64,7 +69,7 @@ const LOOK = [footageCheck.name, footageCheck.thinking, String(footageCheck.fram
 /** Everything that decides what Gemini is asked, apart from the clip and the shot. */
 const questionPartsFor = (purpose: Purpose) => [
   ...LOOK, frameTimes(1).join(), checkRulesFor(purpose), checkRequest('', purpose.hasCity ? '' : null, null), logoRules, logoRequest,
-  answerShape(purpose.hasCity ? Verdict : PlainVerdict), answerShape(LogoCheck),
+  answerShape(purpose.hasCity ? Verdict : plainVerdictFor(purpose)), answerShape(LogoCheck),
 ];
 /** Stands for the questions as they are now, so the final check can tell when a clip passed older, easier ones. */
 const questionsFor = (purpose: Purpose) => createHash('sha256').update(questionPartsFor(purpose).join('\n')).digest('hex').slice(0, 12);
@@ -132,7 +137,7 @@ export const footageCheckStage: Stage = {
           log(`Shot ${index + 1}: skipped ${clip.credit.url}, because its text names another place.`);
           continue;
         }
-        const ask = checkRequest(mustShow, request.city, place?.name ?? null);
+        const ask = checkRequest(mustShow, request.city, place?.name ?? null, request.topic);
         const seen = await lookIfPossible(context, tries, clip, seconds, `shot-${index + 1}-${clipKey(clip)}`, ask);
         if (!seen) continue;
         looked += 1;
@@ -199,7 +204,7 @@ async function problemWithRest(context: StageContext, tries: Tries, shots: Check
     const { shot, clip, placeId } = one;
     if (clip.seconds < seconds + footage.spareSeconds) return `, and the clip of shot ${shot} is too short to fill the video`;
     const place = places.find(({ id }) => id === placeId);
-    const ask = checkRequest(shotList.segments[shot - 1].mustShow, context.request.city, place?.name ?? null);
+    const ask = checkRequest(shotList.segments[shot - 1].mustShow, context.request.city, place?.name ?? null, context.request.topic);
     const seen = await lookIfPossible(context, tries, clip, seconds, `shot-${shot}-${clipKey(clip)}-longer`, ask);
     if (!seen) return `, and the clip of shot ${shot} can't be read`;
     const { verdict } = seen;
@@ -232,7 +237,7 @@ async function lookIfPossible(context: StageContext, tries: Tries, clip: FoundCl
 }
 
 /** Looks at the whole frames. A clip that passes gets a closer look for logos, because small and dark ones are missed. */
-async function look(context: StageContext, tries: Tries, file: string, seconds: number, name: string, ask: string): Promise<Verdict> {
+async function look(context: StageContext, tries: Tries, file: string, seconds: number, name: string, ask: string): Promise<Judged> {
   const run = context.runFfmpeg ?? runFfmpeg;
   const folder = join(context.folder, 'checks');
   mkdirSync(folder, { recursive: true });
@@ -242,12 +247,17 @@ async function look(context: StageContext, tries: Tries, file: string, seconds: 
   const rules = checkRulesFor(purpose);
   const pictures = () => saveFrames(run, clipFile, seconds, folder, name);
 
-  const verdict = purpose.hasCity
+  const verdict: Judged = purpose.hasCity
     ? await askOnce(about, name, Verdict, rules, ask, pictures)
-    : { ...NO_PLACE, ...(await askOnce(about, name, PlainVerdict, rules, ask, pictures)) };
+    : judge(purpose, await askOnce(about, name, plainVerdictFor(purpose), rules, ask, pictures));
   if (problemsOf(verdict).problems.length > 0) return verdict;
   const closer = await askOnce(about, `${name}-logos`, LogoCheck, logoRules, logoRequest, () => saveCloseUps(run, clipFile, seconds, folder, name));
   return closer.logos ? { ...verdict, logos: true, reason: closer.reason } : verdict;
+}
+
+function judge({ check }: Purpose, answer: z.infer<typeof PlainVerdict>): Judged {
+  const answers: Record<string, unknown> = answer;
+  return { ...NO_PLACE, ...answer, own: check.questions.filter(({ name, good }) => answers[name] !== good).map(({ problem }) => problem) };
 }
 
 type Asking = { context: StageContext; tries: Tries; seconds: number; folder: string };
@@ -291,13 +301,14 @@ export function citySeenIn({ couldBeCity, recognizesCity, cityClue, landmarks }:
 }
 
 /** What is wrong with a clip, and whether that is so for every shot. */
-export function problemsOf(verdict: Verdict): { problems: string[]; wrongForAll: boolean } {
+export function problemsOf(verdict: Judged): { problems: string[]; wrongForAll: boolean } {
   const always = [
     !verdict.couldBeCity && 'could not be this city',
     verdict.logos && 'shows a logo or advert',
     verdict.children && 'shows a child',
     verdict.clearFaces && 'shows a clear face',
     verdict.looksAiMade && 'looks AI-made',
+    ...(verdict.own ?? []),
   ].filter((problem) => problem !== false);
   return { problems: [...(verdict.showsShot ? [] : ['does not show what the shot needs']), ...always], wrongForAll: always.length > 0 };
 }

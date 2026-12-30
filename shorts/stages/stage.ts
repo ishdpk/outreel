@@ -15,6 +15,8 @@ export type ShortRequest = {
   city: string | null;
   /** Which file of saved places to use, when its name is not the city's. */
   areaId: string | null;
+  /** What a person added to the topic, such as street-food. Its purpose says what can be. */
+  choice?: string | null;
   /** The mood a person set with --mood. It wins over Claude's choice. Missing in older shorts. */
   mood?: Mood | null;
 };

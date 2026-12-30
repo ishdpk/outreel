@@ -20,7 +20,7 @@ import { shade } from '../template/layout.ts';
 import type { CutResult } from './cut.ts';
 import { goodQuestions, QUESTIONS, STILL_GOOD_QUESTIONS, type FootageCheckResult } from './footage-check.ts';
 import type { RenderResult } from './render.ts';
-import { quickClipProblems, type ScriptResult } from './script.ts';
+import { quickClipProblems, type ScriptResult, type WordRules } from './script.ts';
 import type { Stage } from './stage.ts';
 
 /** `problems` is empty for a check that passed. `found` is what was measured. */
@@ -67,7 +67,7 @@ export const finalCheckStage: Stage = {
       repeatCheck(footage),
       placesCheck(shotList, footage, placeIds),
       cityLabelCheck(footage, render, home, sights),
-      factsCheck(shotList, footage, places, purpose.claims),
+      factsCheck(shotList, footage, places, purpose),
       licenseCheck(footage, render, readTracks()),
       moodCheck(mood ?? OLD_MOOD, render, readTracks()),
       blockedCheck(blockIn(folder)),
@@ -311,12 +311,12 @@ export function scriptShotsCheck({ segments }: ShotList, { shots, leftOut }: Foo
 }
 
 /** The same rules the script had to pass, on the words left after the footage check. recordsCheck makes sure the video has the same ones. */
-export function factsCheck(shotList: ShotList, { shots }: FootageCheckResult, places: ScriptResult['places'], moreClaims: RegExp | null = null): Check {
+export function factsCheck(shotList: ShotList, { shots }: FootageCheckResult, places: ScriptResult['places'], words?: WordRules): Check {
   // A shot that isn't in the script is reported by scriptShotsCheck.
   const segments = shots.filter(({ shot }) => shotList.segments[shot - 1]).map(({ shot, screenText, placeId }) => ({ ...shotList.segments[shot - 1], screenText, placeId }));
   return check('No facts stated', 'no numbers, claims or voice', [
     !segments.some(({ screenText }) => screenText?.trim()) && 'the video has no words',
-    ...quickClipProblems({ ...shotList, segments }, places, moreClaims),
+    ...quickClipProblems({ ...shotList, segments }, places, words),
   ]);
 }
 

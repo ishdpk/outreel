@@ -46,21 +46,21 @@ export const finalCheckStage: Stage = {
     const render = readJson<RenderResult>(join(folder, 'render.json'));
     const file = join(folder, render.file);
     if (!fileExists(file)) throw new ShortsError('The finished video is missing. Delete render.json from its folder and resume it.');
-    const segments = cut.shots.map((shot) => join(folder, shot.file));
     const shotFrames = cut.shots.reduce((sum, { frames }) => sum + frames, 0);
+    if (render.frames > shotFrames) throw new ShortsError('This video still has the old end card. Delete cut.json and render.json from its folder and resume it. If it is then too short, start the topic again.');
+    const segments = cut.shots.map((shot) => join(folder, shot.file));
     const purpose = purposeOf(request, context.purposes);
     const { saved, home, sights } = whereOf(context);
     // Without a city this is empty, so any named place fails.
     const placeIds = new Set((saved?.places ?? []).map(({ overtureId }) => overtureId));
 
     const checks = await Promise.all([
-      measured('Shape and length', videoFacts(probe, file).then((facts) => shapeCheck(facts, shotFrames + cut.endCardFrames))),
+      measured('Shape and length', videoFacts(probe, file).then((facts) => shapeCheck(facts, shotFrames))),
       sizeCheck(statSync(file).size),
       measured('Loudness', loudnessOf(run, file).then(({ loudness }) => loudnessCheck(loudness))),
       measured('Black or frozen picture', stillsOf(run, file, shotFrames).then(blackAndFrozenCheck)),
       measured('Blank picture', Promise.all(cut.shots.map(({ frames }, i) => flattestFrame(run, segments[i], frames))).then(blankCheck)),
       measured('Same shots as were cut', likeness(run, file, segments, shotFrames).then(sameShotsCheck)),
-      measured('End card', endCardLight(run, file, shotFrames + Math.floor(cut.endCardFrames / 2)).then(endCardCheck)),
       recordsCheck(footage, cut, render),
       scriptShotsCheck(shotList, footage),
       footageCheckedCheck(footage, goodQuestions(purpose)),
@@ -135,7 +135,6 @@ export function loudnessCheck(loudness: number): Check {
 
 type Stills = { black: string[]; frozen: string[] };
 
-/** The end card is still and nearly black on purpose, so only the shots are looked at. */
 async function stillsOf(run: RunFfmpeg, file: string, shotFrames: number): Promise<Stills> {
   // Words take up some of a black frame, so it counts as black when nine tenths of it is.
   const filter = `trim=end_frame=${shotFrames},blackdetect=d=0:pix_th=${finalCheck.blackLevel}:pic_th=0.9,freezedetect=n=-60dB:d=${finalCheck.frozenSeconds},signalstats,metadata=print`;
@@ -196,23 +195,6 @@ export function sameShotsCheck({ worst, darkest }: Likeness): Check {
     !isSame && 'a frame is not from the shots that were cut',
     !(darkest <= finalCheck.maxDarker) && 'part of a frame is much darker than it should be',
   ]);
-}
-
-type Light = { middle: number; around: number };
-
-/** The brightest spot in the middle of the end card, where the wordmark is, and above it. */
-async function endCardLight(run: RunFfmpeg, file: string, frame: number): Promise<Light> {
-  const brightest = async (area: string) => {
-    const filter = `select='eq(n,${frame})',crop=${area},signalstats,metadata=print`;
-    const said = await run(['-v', 'info', '-nostats', '-i', file, '-map', '0:v:0', '-vf', filter, '-f', 'null', '-']);
-    return valuesOf(said, 'YMAX', 1)[0];
-  };
-  const [middle, around] = await Promise.all([brightest('500:260:290:830'), brightest('1080:700:0:0')]);
-  return { middle, around };
-}
-
-export function endCardCheck({ middle, around }: Light): Check {
-  return check('End card', 'the wordmark is there', [middle < 180 && 'the wordmark is missing', around > 60 && 'something else is on it']);
 }
 
 /** One value for each frame. A missing one would look like a pass, so then the check fails. */

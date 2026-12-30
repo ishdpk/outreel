@@ -8,11 +8,11 @@ export const travel: Purpose = {
   hasCity: true,
   script: {
     kind: 'travel',
-    audience: 'They are for travelers aged 16 to 30. The feeling is a window seat after dark: calm, specific, about the place.',
+    audience: 'They are for travelers aged 16 to 30. The feeling is a friend showing you a clip from their phone and making you want to go.',
     reader: 'the traveler',
     mustShowExample: 'boats on a wide river in a city',
     leaveOut: 'speed, lighting, time of day and the type of boat',
-    tone: `Keep it calm and a little poetic, but something a person would really say. Name one real thing in the picture instead of a vague feeling. In one video, start each line with a different word, and start at most one with "Let" or "Stay". Avoid stock phrases such as "find you", "pull you in", "settle over" and "feels unhurried". The examples show the tone; never reuse them. Good: "Watch the windows light up, one by one", "Take the slow way through the park", "Gold roofs, just as the sun goes down". Too much: "Let the evening settle over golden spires".`,
+    tone: `Write about what a trip is really like: sore feet, one more street, photos nobody will look at, dinner far too late. Name one real thing in the picture instead of a vague feeling. The examples show the tone, and each is one whole video; never reuse them. Good: "You said you'd be back by dinner" then "Okay, one more bridge"; "Your feet hurt and you don't even care" then "Look at that though"; "Me: I won't take any more photos" then "Anyway, here's the river again". Too much: "Let the evening settle over golden spires", "Discover the magic of the city".`,
     music: [
       'Calm suits temples, sunrises and skylines at night. Dreamy suits skylines at night and sunsets. Upbeat suits beaches, islands, markets, food and street life. Epic suits beaches, islands, mountains and drone shots.',
       'Where two fit, the feel decides: a lively beach is upbeat, and a sweeping drone shot of an island is epic.',

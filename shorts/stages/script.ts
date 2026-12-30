@@ -19,6 +19,7 @@ import { Tries } from '../lib/retry.ts';
 import { readGeminiPlan, readSetting } from '../lib/settings.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
 import { whereOf, type Where } from '../lib/where.ts';
+import { wordingProblems } from '../lib/wording.ts';
 import { scriptCorrection, scriptRequest, scriptRulesFor } from '../prompts/script.ts';
 import { choiceWords, purposeOf, type Purpose } from '../purposes/purpose.ts';
 import { ShotList } from '../schema.ts';
@@ -29,6 +30,8 @@ import type { ShortRequest, Stage, StageContext } from './stage.ts';
 /** Words the prompt bans because they claim something about a place, and numbers written out. */
 const CLAIMS =
   /\b(free|quiet|empty|cheap(est)?|famous|since|best|oldest|newest|tallest|highest|biggest|largest|smallest|longest|busiest|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|hundreds?|thousands?|millions?)\b/i;
+/** Nobody we know was there, because it is stock footage. */
+const FIRSTHAND = /\b(I|we)(['’]ve)? (just |finally |once )?(tried|made|ate|had|went|found|visited|cooked|baked|ordered|tasted|filmed|stayed|discovered)\b/i;
 /** Capitalized in English, but not places. */
 const DATES = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?$|^(January|February|March|April|May|June|July|August|September|October|November|December)$/;
 
@@ -71,19 +74,41 @@ export const scriptStage: Stage = {
     const ask = scriptRequest(request, offered, moods, clips, choice.length > 0 ? `${purpose.topic!.choice.label}: ${choice[0]}` : null);
 
     let message = ask;
+    /** A script that follows the rules but may sound like an AI. Better than none if the next try is worse. */
+    let kept: ScriptResult | null = null;
     for (let attempt = 1; ; attempt += 1) {
-      const answer = await tries.call(() => askClaude(context, rules, message));
+      let answer: Anthropic.Message;
+      try {
+        answer = await tries.call(() => askClaude(context, rules, message));
+      } catch (error) {
+        if (!kept) throw error;
+        log('Claude could not be asked again, so the first words stay.');
+        return kept;
+      }
       saveJson(join(folder, `script-answer-${attempt}.json`), answer);
       const { shotList, mood, problems, text } = readAnswer(answer, request, places, moods, clips, purpose);
+      const wording = shotList ? wordingProblems(shotList.segments.map(({ screenText }) => screenText)) : [];
       if (shotList && mood) {
-        log(`Mood: ${mood}${request.mood ? ', set by you' : ', chosen by Claude'}.`);
-        return { shotList, places, mood, clips };
+        const result = { shotList, places, mood, clips };
+        const isLast = attempt === 2 || !tries.take();
+        if (wording.length === 0 || isLast) {
+          if (wording.length > 0) log(`Read the words before you post this:\n- ${wording.join('\n- ')}`);
+          log(`Mood: ${mood}${request.mood ? ', set by you' : ', chosen by Claude'}.`);
+          return result;
+        }
+        kept = result;
+        log('The words sound like an AI wrote them. Asking Claude to say them another way.');
+      } else {
+        const list = `\n- ${problems.join('\n- ')}`;
+        if (attempt === 2 && kept) {
+          log('The second try broke our rules, so the first words stay.');
+          return kept;
+        }
+        if (attempt === 2) throw new TopicDropped(`Claude's shot list broke the rules twice, so this topic is dropped:${list}`);
+        if (!tries.take()) throw new ShortsError(`Claude's shot list broke the rules, and no tries are left:${list}`);
+        log(`The shot list broke ${problems.length} of our rules. Asking Claude to fix it.`);
       }
-      const list = `\n- ${problems.join('\n- ')}`;
-      if (attempt === 2) throw new TopicDropped(`Claude's shot list broke the rules twice, so this topic is dropped:${list}`);
-      if (!tries.take()) throw new ShortsError(`Claude's shot list broke the rules, and no tries are left:${list}`);
-      log(`The shot list broke ${problems.length} of our rules. Asking Claude to fix it.`);
-      message = `${ask}\n\n${scriptCorrection(text, problems)}`;
+      message = `${ask}\n\n${scriptCorrection(text, [...problems, ...wording])}`;
     }
   },
 };
@@ -287,6 +312,8 @@ export function quickClipProblems({ title, city, segments }: ShotList, places: P
     if (/\p{N}/u.test(rest)) report('screenText has a number in it, which reads as a fact');
     const claim = (CLAIMS.exec(rest) ?? claims?.exec(rest))?.[0];
     if (claim) report(`"${claim}" in screenText reads as a fact`);
+    const firsthand = FIRSTHAND.exec(rest)?.[0];
+    if (firsthand) report(`"${firsthand}" says that we were there, and this is stock footage`);
     // One word, such as a park called "Park" or a city called "Nice", can also be an ordinary word.
     const others = [...places.map(({ name }) => name), ...(city === null ? [] : [city])].filter((name) => normalizeName(name).includes(' '));
     const named = [...others.filter((name) => includesName(rest, name)), ...capitalized(lowered(rest, names))];

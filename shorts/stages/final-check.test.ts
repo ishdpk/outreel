@@ -15,7 +15,7 @@ import { homeOf } from '../lib/other-place.ts';
 import { runShort } from '../run.ts';
 import type { ShotList } from '../schema.ts';
 import {
-  blackAndFrozenCheck, blankCheck, blockedCheck, BLOCKED, cityLabelCheck, endCardCheck, factsCheck, finalCheckStage, footageCheckedCheck, licenseCheck, moodCheck,
+  blackAndFrozenCheck, blankCheck, blockedCheck, BLOCKED, cityLabelCheck, factsCheck, finalCheckStage, footageCheckedCheck, licenseCheck, moodCheck,
   loudnessCheck, placesCheck, recordsCheck, repeatCheck, sameShotsCheck, scriptShotsCheck, shapeCheck, sizeCheck, unprovenClips, valuesOf, type Check, type FinalCheckResult,
 } from './final-check.ts';
 import type { CutResult } from './cut.ts';
@@ -72,8 +72,7 @@ function records() {
     track: tracks[0],
   };
   const cut: CutResult = {
-    shots: [1, 2].map((shot) => ({ clip: `pixabay-${shot - 1}`, file: `build/seg-0${shot}.mp4`, frames: 90 })),
-    endCardFrames: 60,
+    shots: [1, 2].map((shot) => ({ clip: `pixabay-${shot - 1}`, file: `build/seg-0${shot}.mp4`, frames: 120 })),
     totalSeconds: 8,
   };
   return { shotList, footage, cut, render };
@@ -100,7 +99,7 @@ test('file size and loudness', () => {
   for (const loudness of [-12.9, -15.1]) fails(loudnessCheck(loudness), /instead of about -14/);
 });
 
-test('black, frozen, blank and swapped pictures, and the end card', () => {
+test('black, frozen, blank and swapped pictures', () => {
   passes(blackAndFrozenCheck({ black: [], frozen: [] }));
   fails(blackAndFrozenCheck({ black: ['3.5'], frozen: [] }), /black at 3.5 s/);
   fails(blackAndFrozenCheck({ black: [], frozen: ['1.2'] }), /frozen from 1.2 s/);
@@ -113,9 +112,6 @@ test('black, frozen, blank and swapped pictures, and the end card', () => {
   assert.deepEqual(valuesOf('signalstats.YAVG=2.4e-05\nsignalstats.YAVG=7\n', 'YAVG', 2), [0.000024, 7]);
   // FFmpeg said nothing, or not about every frame.
   for (const said of ['', 'signalstats.YAVG=5']) assert.throws(() => valuesOf(said, 'YAVG', 2), /of 2 frames/);
-  passes(endCardCheck({ middle: 220, around: 20 }));
-  fails(endCardCheck({ middle: 20, around: 20 }), /wordmark is missing/);
-  fails(endCardCheck({ middle: 220, around: 200 }), /something else/);
 });
 
 test('footage that was not checked, failed, or passed older questions', () => {
@@ -309,10 +305,9 @@ function setUp(tools: { runFfmpeg?: RunFfmpeg; runFfprobe?: RunFfprobe } = {}) {
     runFfmpeg: (async (args) => {
       const all = args.join(' ');
       if (all.includes('loudnorm')) return '{"input_i":"-14.1","input_tp":"-2","input_lra":"4","input_thresh":"-24","target_offset":"0"}';
-      if (all.includes('psnr')) return `PSNR y:50 average:50.1 min:45.2 max:60\n${'lavfi.signalstats.YAVG=0.1\n'.repeat(180)}`;
-      if (all.includes('blackdetect')) return 'lavfi.signalstats.YAVG=90\n'.repeat(180);
-      if (all.includes('crop=1080:700')) return light(10, 20);
-      return light(20, 220).repeat(all.includes('crop=500') ? 1 : 90);
+      if (all.includes('psnr')) return `PSNR y:50 average:50.1 min:45.2 max:60\n${'lavfi.signalstats.YAVG=0.1\n'.repeat(240)}`;
+      if (all.includes('blackdetect')) return 'lavfi.signalstats.YAVG=90\n'.repeat(240);
+      return light(20, 220).repeat(120);
     }) as RunFfmpeg,
     runFfprobe: (async () =>
       JSON.stringify({
@@ -337,7 +332,7 @@ test('a short that fails is held back with every reason, and passes once it is f
   saveJson(join(folder, 'footage-check.json'), { ...footage, questions: undefined });
   await assert.rejects(run(), /held back. It failed: Footage was checked, Not blocked by a person/);
   assert.equal(passed(), false);
-  assert.equal(checks().length, 17);
+  assert.equal(checks().length, 16);
   assert.deepEqual(failedIn(checks()), ['Footage was checked', 'Not blocked by a person']);
 
   saveJson(join(folder, 'footage-check.json'), footage);
@@ -392,8 +387,15 @@ test('no check passes when FFmpeg says nothing, and the rest are still reported'
     runFfprobe: async () => '',
   });
   await assert.rejects(run(), /held back/);
-  assert.equal(checks().length, 17);
-  assert.deepEqual(failedIn(checks()), ['Shape and length', 'Loudness', 'Black or frozen picture', 'Blank picture', 'Same shots as were cut', 'End card']);
+  assert.equal(checks().length, 16);
+  assert.deepEqual(failedIn(checks()), ['Shape and length', 'Loudness', 'Black or frozen picture', 'Blank picture', 'Same shots as were cut']);
+});
+
+test('a video that still has the old end card is held back, and says what to do', async () => {
+  const { run, folder, passed } = setUp();
+  saveJson(join(folder, 'render.json'), { ...records().render, frames: 300 });
+  await assert.rejects(run(), /old end card. Delete cut.json and render.json/);
+  assert.equal(passed(), false);
 });
 
 test('an old pass does not outlive a run that drops the topic or stops early', async () => {
@@ -410,36 +412,35 @@ test('an old pass does not outlive a run that drops the topic or stops early', a
 const hasFfmpeg = ['ffmpeg', 'ffprobe'].every((tool) => spawnSync(tool, ['-version']).status === 0);
 test('real videos: a good one passes, and a broken one fails for what is wrong with it', { skip: hasFfmpeg ? false : 'FFmpeg is not installed here' }, async () => {
   const encode = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
-  const moving = (start: number) => `testsrc=size=1080x1920:rate=30:duration=${start + 3},trim=start=${start},setpts=PTS-STARTPTS`;
+  const moving = (start: number) => `testsrc=size=1080x1920:rate=30:duration=${start + 4},trim=start=${start},setpts=PTS-STARTPTS`;
   const flat = (color: string, seconds: number) => `color=${color}:size=1080x1920:rate=30:duration=${seconds}`;
-  const endCard = `${flat('0x0b0c0e', 2)},drawbox=x=400:y=900:w=280:h=120:color=white:t=fill`;
 
-  const build = async (cuts: string[], shown: string[], end: string, volume: number | null) => {
+  const build = async (cuts: string[], shown: string[], volume: number | null) => {
     const short = setUp({ runFfmpeg, runFfprobe });
     await Promise.all(cuts.map((source, i) => runFfmpeg(['-f', 'lavfi', '-i', source, ...encode, short.segments[i]])));
-    const pictures = [...shown, end].flatMap((source) => ['-f', 'lavfi', '-i', source]);
+    const pictures = shown.flatMap((source) => ['-f', 'lavfi', '-i', source]);
     const sound = volume === null ? [] : ['-f', 'lavfi', '-i', `sine=frequency=440:duration=8,volume=${volume}dB`];
-    const withSound = volume === null ? [] : ['-map', '3:a', '-c:a', 'aac'];
-    await runFfmpeg([...pictures, ...sound, '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1[v]', '-map', '[v]', ...withSound, ...encode, short.file]);
+    const withSound = volume === null ? [] : ['-map', '2:a', '-c:a', 'aac'];
+    await runFfmpeg([...pictures, ...sound, '-filter_complex', '[0:v][1:v]concat=n=2:v=1[v]', '-map', '[v]', ...withSound, ...encode, short.file]);
     return short;
   };
   // A sine is about -21 LUFS on its own.
   const [good, bad, covered, silent, soundless] = await Promise.all([
-    build([moving(0), moving(3)], [moving(0), moving(3)], endCard, 7),
+    build([moving(0), moving(4)], [moving(0), moving(4)], 7),
     // The first shot is one gray, and the second turned black in the finished video.
-    build([flat('gray', 3), moving(3)], [flat('gray', 3), flat('black', 3)], flat('0x0b0c0e', 2), -20),
+    build([flat('gray', 4), moving(4)], [flat('gray', 4), flat('black', 4)], -20),
     // Most of the picture is black for less than a second, below the part where no words go.
-    build([moving(0), moving(3)], [`${moving(0)},drawbox=y=500:h=1420:color=black:t=fill:enable='between(t,1,1.8)'`, moving(3)], endCard, 7),
-    build([moving(0), moving(3)], [moving(0), moving(3)], endCard, -200),
-    build([moving(0), moving(3)], [moving(0), moving(3)], endCard, null),
+    build([moving(0), moving(4)], [`${moving(0)},drawbox=y=500:h=1420:color=black:t=fill:enable='between(t,1,1.8)'`, moving(4)], 7),
+    build([moving(0), moving(4)], [moving(0), moving(4)], -200),
+    build([moving(0), moving(4)], [moving(0), moving(4)], null),
   ]);
   await Promise.all([good.run(), ...[bad, covered, silent, soundless].map((short) => assert.rejects(short.run(), /held back/))]);
   assert.deepEqual(failedIn(covered.checks()), ['Same shots as were cut']);
   assert.deepEqual(failedIn(silent.checks()), ['Loudness']);
   assert.deepEqual(failedIn(soundless.checks()), ['Shape and length', 'Loudness']);
   assert.deepEqual(failedIn(good.checks()), []);
-  assert.deepEqual(failedIn(bad.checks()), ['Loudness', 'Black or frozen picture', 'Blank picture', 'Same shots as were cut', 'End card']);
+  assert.deepEqual(failedIn(bad.checks()), ['Loudness', 'Black or frozen picture', 'Blank picture', 'Same shots as were cut']);
   const stills = bad.checks().find(({ name }) => name === 'Black or frozen picture')!.problems.join();
-  assert.match(stills, /black at 3/);
+  assert.match(stills, /black at 4/);
   assert.match(stills, /frozen from 0/);
 });

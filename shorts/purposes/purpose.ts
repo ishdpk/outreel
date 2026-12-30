@@ -38,7 +38,7 @@ export type Purpose = {
     mustShowExample: string;
     /** What not to ask of a clip unless its own text says it has it. */
     leaveOut: string;
-    /** The tone of the words on screen, with good and bad examples. */
+    /** What the words on screen are about, with good and bad examples. How they sound is the same for every purpose. */
     tone: string;
     /** Which moods suit which scenes, one line each. */
     music: string[];

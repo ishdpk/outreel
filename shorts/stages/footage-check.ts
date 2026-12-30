@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
-import { endCardSeconds, footage, footageCheck, shotSeconds, video } from '../config.ts';
+import { footage, footageCheck, shotSeconds, video } from '../config.ts';
 import { cityInText, cityLabelFor, hasProof, proofText, type CityLabel } from '../lib/city-label.ts';
 import { ClipUnavailable, ShortsError, TopicDropped } from '../lib/errors.ts';
 import { CLOSE_UPS, CROP, frameTimes, runFfmpeg, saveCloseUps, saveFrames } from '../lib/ffmpeg.ts';
@@ -195,7 +195,7 @@ function worth({ placeConfirmed, proven }: Candidate): number {
 async function problemWithRest(context: StageContext, tries: Tries, shots: CheckedShot[], checks: ClipCheck[]): Promise<string | null> {
   if (shots.length === 0) return '';
   if (!shots.some(({ screenText }) => screenText?.trim())) return ', and the other shots have no words';
-  const total = shots.reduce((sum, { seconds }) => sum + seconds, endCardSeconds);
+  const total = shots.reduce((sum, { seconds }) => sum + seconds, 0);
   if (total >= video.minSeconds) return null;
 
   const { shotList, places } = readJson<ScriptResult>(join(context.folder, 'script.json'));

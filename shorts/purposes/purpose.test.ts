@@ -1,4 +1,4 @@
-// Travel must stay as it was, and a purpose without a city must get through every stage. Food is
+// Travel only changes on purpose, and a purpose without a city must get through every stage. Food is
 // the example here, and what only food does is in food.test.ts.
 
 import assert from 'node:assert/strict';
@@ -26,17 +26,19 @@ import { cityLabelCheck, factsCheck, finalCheckStage, placesCheck, type FinalChe
 import { footageCheckStage, QUESTIONS, type FootageCheckResult } from '../stages/footage-check.ts';
 import { footageStage } from '../stages/footage.ts';
 import type { RenderResult } from '../stages/render.ts';
-import { scriptStage, type ScriptResult } from '../stages/script.ts';
+import { quickClipProblems, scriptStage, type ScriptResult } from '../stages/script.ts';
 import type { ShortRequest } from '../stages/stage.ts';
 import { food } from './food.ts';
+import { purposes } from './purpose.ts';
+import { wordingProblems } from '../lib/wording.ts';
 
 const NOW = new Date(2026, 11, 28, 12);
 const saved = <T>(name: string) => readJson<T>(join(import.meta.dirname, `../fixtures/${name}.json`));
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
-test("travel's instructions are the ones from before there were purposes", () => {
-  // Update these on purpose only. A new QUESTIONS holds back every travel short that is already made.
-  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['08448d420f32', '04d969d0b929', 'd073a55daf1f']);
+test("travel's instructions only change on purpose", () => {
+  // A new QUESTIONS holds back every travel short that is already made.
+  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['58d26e6d4d77', '04d969d0b929', 'd073a55daf1f']);
 });
 
 test('without a city, nobody is asked about one', () => {
@@ -193,7 +195,7 @@ async function finished() {
   const { shotList, places } = run.read<ScriptResult>(id, 'script');
   const track = readTracks().find(({ mood }) => mood === 'upbeat')!;
   const render: RenderResult = {
-    file: `${id}.mp4`, frames: 300, loudness: -14, cityLabel: null, track,
+    file: `${id}.mp4`, frames: 240, loudness: -14, cityLabel: null, track,
     shown: footage.shots.map(({ clip, screenText }) => ({ clip: `pixabay-${clip.credit.id}`, text: screenText })),
     credits: { footage: footage.shots.map(({ clip }) => ({ ...clip.credit, license: clip.license })), music: `${track.title} by ${track.artist}`, hasAiVoice: false },
   };
@@ -205,14 +207,14 @@ test('the final check of a short without a city runs all its checks, and none ab
   const folder = join(setup.workFolder, id);
   mkdirSync(join(folder, 'build'), { recursive: true });
   const shots = footage.shots.map(({ clip, seconds }, i) => ({ clip: `pixabay-${clip.credit.id}`, file: `build/seg-0${i + 1}.mp4`, frames: seconds * 30 }));
-  saveJson(join(folder, 'cut.json'), { shots, endCardFrames: 60, totalSeconds: 10 });
+  saveJson(join(folder, 'cut.json'), { shots, totalSeconds: 8 });
   saveJson(join(folder, 'render.json'), render);
   for (const file of [render.file, ...shots.map((shot) => shot.file)]) writeFileSync(join(folder, file), 'a video');
   // The stand-in FFmpeg measures nothing, so the checks of the picture and sound fail. The records are real.
   const quiet = { ...setup, runFfmpeg: async () => '', runFfprobe: async () => '{"streams":[]}' };
   await assert.rejects(runShort(['--resume', id], quiet, [finalCheckStage]), /held back/);
   const { checks } = readJson<FinalCheckResult>(join(folder, 'held-back.json'));
-  assert.equal(checks.length, 17);
+  assert.equal(checks.length, 16);
   const about = ['Records match the video', 'Footage was checked', 'Named places', 'City label', 'No facts stated', 'Licenses', 'Music fits the mood'];
   for (const name of about) assert.deepEqual(checks.find((check) => check.name === name)?.problems, [], name);
 });
@@ -239,4 +241,19 @@ test('an older short without a purpose is still travel', async () => {
   // It looks for the city's places, and the clips it finds say they are of Japan.
   await assert.rejects(runShort(['--resume', 'old'], { ...setup, placesFolder: samplePlaces(setup.workFolder) }, [scriptStage]), /not enough footage of "Ramen" in New York/);
   await assert.rejects(runShort(['--resume', 'old', '--purpose', 'food'], setup, []), /only works when you start/);
+});
+
+test("the prompt's own examples pass every check, and its bad ones sound like an AI", () => {
+  for (const purpose of Object.values(purposes)) {
+    const [, good, bad] = /Good: (.*)\. Too much: (.*)$/.exec(purpose.script.tone)!;
+    const linesIn = (text: string) => [...text.matchAll(/"(.*?)"/g)].map(([, line]) => line);
+    const videos = good.split('; ').map(linesIn);
+    assert.ok(videos.length >= 3 && videos.every((lines) => lines.length === 2), purpose.name);
+    for (const lines of videos) {
+      const segments = lines.map((screenText) => ({ voice: null, screenText, query: 'x', backupQuery: 'x', mustShow: 'x', placeId: null, sourceUrl: null }));
+      assert.deepEqual(quickClipProblems({ id: 'x', format: 'quick', city: null, title: 'x', segments }, [], purpose), [], lines.join());
+      assert.deepEqual(wordingProblems(lines), []);
+    }
+    for (const line of linesIn(bad)) assert.equal(wordingProblems([line]).length > 0, true, line);
+  }
 });

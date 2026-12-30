@@ -5,7 +5,7 @@
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { endCardSeconds, footage, video } from '../config.ts';
+import { footage, video } from '../config.ts';
 import { ShortsError } from '../lib/errors.ts';
 import { CROP, runFfmpeg, runFfprobe, videoFacts, type VideoFacts } from '../lib/ffmpeg.ts';
 import { readJson } from '../lib/files.ts';
@@ -14,7 +14,7 @@ import type { FootageCheckResult } from './footage-check.ts';
 import type { Stage } from './stage.ts';
 
 /** Lengths are in frames, because a video can only be cut between two of them. Files are inside the short's folder. */
-export type CutResult = { shots: { clip: string; file: string; frames: number }[]; endCardFrames: number; totalSeconds: number };
+export type CutResult = { shots: { clip: string; file: string; frames: number }[]; totalSeconds: number };
 
 export const cutStage: Stage = {
   name: 'cut',
@@ -37,20 +37,19 @@ export const cutStage: Stage = {
       log(`Shot ${index + 1}: ${frames / video.fps} s, ${file}`);
       files.push(file);
     }
-    log(`With the end card, the video will last ${plan.totalSeconds} s.`);
-    return { shots: files.map((file, i) => ({ clip: clipKey(shots[i].clip), file, frames: plan.frames[i] })), endCardFrames: plan.endCardFrames, totalSeconds: plan.totalSeconds };
+    log(`The video will last ${plan.totalSeconds} s.`);
+    return { shots: files.map((file, i) => ({ clip: clipKey(shots[i].clip), file, frames: plan.frames[i] })), totalSeconds: plan.totalSeconds };
   },
 };
 
-/** How many frames each shot and the end card get. Refuses a video that is too short or too long. */
-export function planOf(shotLengths: number[]): { frames: number[]; endCardFrames: number; totalSeconds: number } {
+/** How many frames each shot gets. Refuses a video that is too short or too long. */
+export function planOf(shotLengths: number[]): { frames: number[]; totalSeconds: number } {
   const frames = shotLengths.map((seconds) => Math.round(seconds * video.fps));
-  const endCardFrames = Math.round(endCardSeconds * video.fps);
-  const totalSeconds = frames.reduce((sum, count) => sum + count, endCardFrames) / video.fps;
+  const totalSeconds = frames.reduce((sum, count) => sum + count, 0) / video.fps;
   if (totalSeconds < video.minSeconds || totalSeconds > video.maxSeconds) {
     throw new ShortsError(`The video would last ${totalSeconds} s, and a quick clip lasts ${video.minSeconds} to ${video.maxSeconds} s.`);
   }
-  return { frames, endCardFrames, totalSeconds };
+  return { frames, totalSeconds };
 }
 
 export function cutArgs(clip: string, frames: number, file: string): string[] {

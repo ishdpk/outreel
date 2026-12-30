@@ -271,10 +271,10 @@ test("a shot asks only for what its own clips have", () => {
     assert.match(with_({ mustShow }), /mustShow asks for/, mustShow);
   }
   for (const mustShow of ['A wooden temple among trees', 'A walkway lit by low warm sun']) assert.equal(with_({ mustShow }), '', mustShow);
-  // One shot lasts 7 seconds, and needs a second to spare.
+  // One shot lasts 8 seconds, and needs a second to spare.
   const short = { ...found('short', 'Boats on a river. New York'), seconds: 6 };
   const one = listOf({ ...shot, backupQuery: 'boats in New York', mustShow: 'Boats on a river', clips: ['pixabay-short'] });
-  assert.match(clipProblems(one, [bridge], [short]).join(), /too short.*at least 8 s/);
+  assert.match(clipProblems(one, [bridge], [short]).join(), /too short.*at least 9 s/);
   assert.match(with_({ placeId: bridge.id }), /none of its clips names "Brooklyn Bridge"/);
   assert.equal(with_({ placeId: bridge.id, clips: ['pixabay-bridge'] }), '');
 });
@@ -393,4 +393,34 @@ test('a shot list whose mustShow names the place goes back', async () => {
   const { setup, sent } = setUp([answering(JSON.stringify(draft)), good]);
   await runShort(args, setup);
   assert.match(String(sent[1].body.messages[0].content), /Describe the kind of view instead/);
+});
+
+/** Claude's good answer with other words on its first shot. */
+const saying = (screenText: string) => {
+  const draft = JSON.parse(good.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).at(-1)!);
+  draft.segments[0].screenText = screenText;
+  return answering(JSON.stringify(draft));
+};
+const firstLine = (result: ScriptResult) => result.shotList.segments[0].screenText;
+
+test('words that sound like an AI go back once, and never cost the topic', async () => {
+  const stiff = saying('Savor the magic of the bridge');
+  for (const [answers, line, calls] of [
+    [[stiff, good], 'Set the alarm for this one', 2],
+    [[stiff, stiff], 'Savor the magic of the bridge', 2],
+    // The second one is worse, or doesn't come.
+    [[stiff, tooManyShots], 'Savor the magic of the bridge', 2],
+    [[stiff, 401], 'Savor the magic of the bridge', 2],
+  ] as const) {
+    const { setup, sent, saved } = setUp([...answers]);
+    const id = await runShort(args, setup);
+    assert.equal(firstLine(saved<ScriptResult>(id, 'script')), line);
+    assert.equal(sent.length, calls);
+    if (calls === 2) assert.match(String(sent[1].body.messages[0].content), /sounds like an AI wrote it/);
+  }
+});
+
+test('nobody says they were there', async () => {
+  const { setup } = setUp([saying('We went back for this'), saying('I tried this bridge')]);
+  await assert.rejects(runShort(args, setup), /"I tried" says that we were there/);
 });

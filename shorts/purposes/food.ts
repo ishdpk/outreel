@@ -7,11 +7,11 @@ export const food: Purpose = {
   hasCity: false,
   script: {
     kind: 'food',
-    audience: 'They are for people who love to eat and to look at food. The feeling is a seat right at the counter: warm, close, about texture, steam and sound.',
+    audience: 'They are for people who love to eat and to look at food. The feeling is a friend sending you a clip because they know you will want it too.',
     reader: 'someone who is getting hungry',
     mustShowExample: 'a bowl of noodle soup on a table',
     leaveOut: 'toppings, side dishes, steam, cutlery, hands and the time of day',
-    tone: `Keep it warm and plain, something a person would really say at the table. Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from. In one video, start each line with a different word. Avoid stock phrases such as "foodie", "mouthwatering", "to die for", "flavor explosion" and "treat yourself". The examples show the tone; never reuse them. Good: "Wait for the cheese to stretch", "Broth first, then the noodles", "That crackle when the knife goes in". Too much: "Surrender to a symphony of flavor".`,
+    tone: `Write about how people really eat: just one bite, sharing that isn't sharing, being full until dessert shows up. Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from. The examples show the tone, and each is one whole video; never reuse them. Good: "Me: I'm not even hungry" then "Okay but look at that crust"; "You said we'd share" then "That was before the cheese"; "The noise that crust makes" then "Yeah, dinner's sorted". Too much: "Surrender to a symphony of flavor", "Comfort in every bite".`,
     music: [
       'Calm suits coffee, tea, baking and slow cooking. Dreamy suits desserts and dinner by candlelight. Upbeat suits street food, grills, snacks and busy kitchens. Epic suits flames, big feasts and slow motion.',
       'Where two fit, the feel of the shots decides.',

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { endCardSeconds, footage, quickClip, shotSeconds, video } from '../config.ts';
+import { footage, quickClip, shotSeconds, video } from '../config.ts';
 import { ClipUnavailable } from '../lib/errors.ts';
 import { CROP, runFfmpeg, runFfprobe, videoFacts, type RunFfmpeg, type RunFfprobe } from '../lib/ffmpeg.ts';
 import { readJson, saveJson } from '../lib/files.ts';
@@ -13,17 +13,17 @@ import { runShort } from '../run.ts';
 import { cutArgs, cutStage, planOf, problemWith, type CutResult } from './cut.ts';
 
 const ID = 'tower-20261228';
-const GOOD = { width: 1080, height: 1920, fps: 30, frames: 105, startsAt: 0, isHdr: false, hasSound: false };
+const GOOD = { width: 1080, height: 1920, fps: 30, frames: 120, startsAt: 0, isHdr: false, hasSound: false };
 
 /** What FFprobe prints for a shot that was cut right, unless changed. */
 const probed = (change: object = {}, extra: object[] = []) =>
   JSON.stringify({
-    streams: [{ codec_type: 'video', width: 1080, height: 1920, avg_frame_rate: '30/1', nb_read_frames: '105', ...change }, ...extra],
+    streams: [{ codec_type: 'video', width: 1080, height: 1920, avg_frame_rate: '30/1', nb_read_frames: '120', ...change }, ...extra],
   });
 
 /** A short whose footage is checked. By default FFmpeg and FFprobe are stand-ins. */
 function setUp({
-  lengths = [3.5, 3.5, 3.5],
+  lengths = [4, 4, 4],
   runFfmpeg = (async (args) => {
     writeFileSync(args.at(-1)!, 'a video');
     return '';
@@ -59,32 +59,31 @@ function setUp({
   };
 }
 
-test('every number of shots gives a video of 8 to 15 seconds, end card included', () => {
+test('every number of shots gives a video of 8 to 15 seconds', () => {
   for (let shots = 1; shots <= quickClip.maxShots; shots += 1) {
-    const { frames, endCardFrames, totalSeconds } = planOf(Array(shots).fill(shotSeconds[shots]));
+    const { frames, totalSeconds } = planOf(Array(shots).fill(shotSeconds[shots]));
     assert.equal(frames.length, shots);
     assert.ok(totalSeconds >= 8 && totalSeconds <= 15, `${shots} shots last ${totalSeconds} s`);
-    assert.ok(Math.abs(totalSeconds - (shots * shotSeconds[shots] + endCardSeconds)) < 0.001);
-    assert.equal(endCardFrames, 60);
+    assert.ok(Math.abs(totalSeconds - shots * shotSeconds[shots]) < 0.001);
   }
 });
 
 test('a video that would be too short or too long is refused before anything is cut', async () => {
-  for (const [lengths, message] of [[[5.9], /would last 7.9 s/], [[4.4, 4.4, 4.4], /would last 15.2 s/]] as const) {
+  for (const [lengths, message] of [[[7.9], /would last 7.9 s/], [[5, 5, 5.2], /would last 15.2 s/]] as const) {
     const { run, calls } = setUp({ lengths: [...lengths] });
     await assert.rejects(run(), message);
     assert.equal(calls.length, 0);
   }
-  assert.equal(planOf([6]).totalSeconds, 8);
-  assert.equal(planOf([13]).totalSeconds, 15);
+  assert.equal(planOf([8]).totalSeconds, 8);
+  assert.equal(planOf([15]).totalSeconds, 15);
 });
 
 test('the cut takes the part and the crop that the footage check looked at', () => {
-  const args = cutArgs('raw/1.mp4', 105, 'out.mp4');
+  const args = cutArgs('raw/1.mp4', 120, 'out.mp4');
   assert.equal(args[args.indexOf('-ss') + 1], String(footage.startSeconds));
   assert.ok(args.indexOf('-ss') < args.indexOf('-i'));
   assert.ok(args[args.indexOf('-vf') + 1].startsWith(`${CROP},`));
-  assert.equal(args[args.indexOf('-frames:v') + 1], '105');
+  assert.equal(args[args.indexOf('-frames:v') + 1], '120');
   assert.ok(args.includes('-an'));
 });
 
@@ -93,27 +92,26 @@ test('each shot is cut from its own clip, and the result says where', async () =
   await run();
   assert.deepEqual(calls.map((args) => args[args.indexOf('-i') + 1]), ['1', '2', '3'].map((name) => join(folder, 'raw', `${name}.mp4`)));
   assert.deepEqual(result(), {
-    shots: ['1', '2', '3'].map((name) => ({ clip: `pixabay-${name}`, file: join('build', `seg-0${name}.mp4`), frames: 105 })),
-    endCardFrames: 60,
-    totalSeconds: 12.5,
+    shots: ['1', '2', '3'].map((name) => ({ clip: `pixabay-${name}`, file: join('build', `seg-0${name}.mp4`), frames: 120 })),
+    totalSeconds: 12,
   });
   assert.deepEqual(readdirSync(join(folder, 'build')), ['seg-01.mp4', 'seg-02.mp4', 'seg-03.mp4']);
 });
 
 test('each thing that can be wrong with a cut is found', () => {
-  assert.equal(problemWith(GOOD, 105), null);
-  assert.match(problemWith({ ...GOOD, width: 1920 }, 105)!, /1920 × 1920/);
-  assert.match(problemWith({ ...GOOD, height: 1080 }, 105)!, /1080 × 1080/);
-  assert.match(problemWith({ ...GOOD, fps: 29.97 }, 105)!, /29.97 frames a second/);
-  assert.match(problemWith({ ...GOOD, frames: 104 }, 105)!, /104 frames instead of 105/);
-  assert.match(problemWith({ ...GOOD, startsAt: 0.033 }, 105)!, /starts 0.033 s late/);
-  assert.match(problemWith({ ...GOOD, isHdr: true }, 105)!, /HDR/);
-  assert.match(problemWith({ ...GOOD, hasSound: true }, 105)!, /sound/);
+  assert.equal(problemWith(GOOD, 120), null);
+  assert.match(problemWith({ ...GOOD, width: 1920 }, 120)!, /1920 × 1920/);
+  assert.match(problemWith({ ...GOOD, height: 1080 }, 120)!, /1080 × 1080/);
+  assert.match(problemWith({ ...GOOD, fps: 29.97 }, 120)!, /29.97 frames a second/);
+  assert.match(problemWith({ ...GOOD, frames: 104 }, 120)!, /104 frames instead of 120/);
+  assert.match(problemWith({ ...GOOD, startsAt: 0.033 }, 120)!, /starts 0.033 s late/);
+  assert.match(problemWith({ ...GOOD, isHdr: true }, 120)!, /HDR/);
+  assert.match(problemWith({ ...GOOD, hasSound: true }, 120)!, /sound/);
 });
 
 test('a clip that runs out too early stops the short, and so does one FFmpeg cannot read', async () => {
   const short = setUp({ runFfprobe: async () => probed({ nb_read_frames: '80' }) });
-  await assert.rejects(short.run(), /Shot 1 was not cut right: it has 80 frames instead of 105/);
+  await assert.rejects(short.run(), /Shot 1 was not cut right: it has 80 frames instead of 120/);
   assert.equal(existsSync(join(short.folder, 'build', 'seg-01.mp4')), false);
   assert.equal(existsSync(join(short.folder, 'cut.json')), false);
 

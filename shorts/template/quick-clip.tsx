@@ -1,5 +1,5 @@
-// What a quick clip looks like: each shot with its line of text, then the end card. The music is
-// added afterwards by FFmpeg.
+// What a quick clip looks like: each shot with its line of text, and nothing after the last one.
+// The music is added afterwards by FFmpeg.
 
 import { loadFont } from '@remotion/fonts';
 import { Video } from '@remotion/media';
@@ -7,13 +7,12 @@ import type { ReactNode } from 'react';
 import { AbsoluteFill, Easing, interpolate, Series, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 import { video } from '../config.ts';
-import { colors, fadeSeconds, FONTS, label, shade, text, textArea, wordmark, type VideoProps } from './layout.ts';
+import { colors, fadeSeconds, FONTS, label, shade, text, textArea, type VideoProps } from './layout.ts';
 
-// Rendering waits for both, and fails if one is missing.
+// Rendering waits for it, and fails if it is missing.
 void loadFont({ family: 'Newsreader', url: staticFile(FONTS.text), weight: '200 800' });
-void loadFont({ family: 'Newsreader Italic', url: staticFile(FONTS.brand), weight: '200 800' });
 
-export function QuickClip({ shots, endCardFrames, cityLabel }: VideoProps) {
+export function QuickClip({ shots, cityLabel }: VideoProps) {
   return (
     <AbsoluteFill style={{ backgroundColor: colors.bg }}>
       <Series>
@@ -23,9 +22,6 @@ export function QuickClip({ shots, endCardFrames, cityLabel }: VideoProps) {
             <Words text={shot.text} city={index === 0 ? cityLabel : null} />
           </Series.Sequence>
         ))}
-        <Series.Sequence durationInFrames={endCardFrames}>
-          <EndCard />
-        </Series.Sequence>
       </Series>
     </AbsoluteFill>
   );
@@ -74,27 +70,6 @@ function Words({ text: words, city }: { text: string | null; city: string | null
         <div style={{ ...fade, top: '100%', height: 700, background: `linear-gradient(to bottom, ${dark}, transparent)` }} />
       </div>
     </FadeIn>
-  );
-}
-
-/** The wordmark alone, spelled with its joined æ. */
-function EndCard() {
-  return (
-    <AbsoluteFill style={{ backgroundColor: colors.bg }}>
-      <FadeIn>
-        <AbsoluteFill
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: colors.ink,
-            fontFamily: 'Newsreader Italic',
-            fontSize: wordmark.size,
-            fontVariationSettings: `'opsz' ${wordmark.opticalSize}, 'wght' ${wordmark.weight}`,
-          }}>
-          stræ
-        </AbsoluteFill>
-      </FadeIn>
-    </AbsoluteFill>
   );
 }
 

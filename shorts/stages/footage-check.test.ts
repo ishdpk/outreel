@@ -220,7 +220,7 @@ const NEW_YORK = 'Skyline. New York, night';
 test('the city label needs a proof for the first shot and for more than half of the clips', async () => {
   const labelOf = async (proven: boolean[]) => {
     const ids = ['a', 'b', 'c'].slice(0, proven.length);
-    const { run, result, lines } = setUp({ shots: ids, seconds: 3.5, named: false, replies: proven.map((is) => says(is ? {} : unseen)) });
+    const { run, result, lines } = setUp({ shots: ids, seconds: 4, named: false, replies: proven.map((is) => says(is ? {} : unseen)) });
     await run();
     return { ...result().cityLabel!, line: lines.find((one) => one.startsWith('City label:'))! };
   };
@@ -250,7 +250,7 @@ test('either proof is enough, and each clip says which it has', async () => {
 });
 
 test('the first shot in the video counts, even if it is the second of the script', async () => {
-  const { run, result } = setUp({ shots: ['a', 'b', 'c'], seconds: 3.5, named: false, replies: [says(WRONG), says(), says()] });
+  const { run, result } = setUp({ shots: ['a', 'b', 'c'], seconds: 4, named: false, replies: [says(WRONG), says(), says()] });
   await run();
   assert.deepEqual(result().shots.map(({ shot }) => shot), [2, 3]);
   assert.equal(result().cityLabel!.text, 'New York');
@@ -334,12 +334,12 @@ test('the topic is dropped when every shot fails, after three clips each', async
 });
 
 test('one failed shot of three is left out, and the other two stay as they are', async () => {
-  const { run, result, asked, workFolder } = setUp({ shots: ['a', 'bcde', 'f'], seconds: 3.5, replies: [says(), ...threeWrong] });
+  const { run, result, asked, workFolder } = setUp({ shots: ['a', 'bcde', 'f'], seconds: 4, replies: [says(), ...threeWrong] });
   await run();
   assert.equal(idsOf(result()), 'af');
-  assert.deepEqual(result().shots.map(({ shot, seconds }) => [shot, seconds]), [[1, 3.5], [3, 3.5]]);
+  assert.deepEqual(result().shots.map(({ shot, seconds }) => [shot, seconds]), [[1, 4], [3, 4]]);
   assert.deepEqual(result().leftOut.map(({ shot }) => shot), [2]);
-  // Nine seconds with the end card is long enough, so nothing is looked at again.
+  // Eight seconds is long enough, so nothing is looked at again.
   assert.equal(asked.length, 5);
   assert.deepEqual(readJson<{ clip: string }[]>(join(workFolder, 'used-clips.json')).map((used) => used.clip), ['pixabay-a', 'pixabay-f']);
 });
@@ -347,11 +347,11 @@ test('one failed shot of three is left out, and the other two stay as they are',
 test('a shot that is left alone gets longer, and is looked at again over its whole length', async () => {
   const { run, result, asked, askedCloseUp, frameTimesUsed, folder } = setUp({ shots: ['a', 'bcde'], replies: [says(), ...threeWrong] });
   await run();
-  assert.deepEqual(result().shots.map(({ shot, seconds }) => [shot, seconds]), [[1, 7]]);
+  assert.deepEqual(result().shots.map(({ shot, seconds }) => [shot, seconds]), [[1, 8]]);
   assert.deepEqual([asked.length, askedCloseUp.length], [5, 2]);
   assert.equal(JSON.parse(asked[4].body).system_instruction, JSON.parse(asked[0].body).system_instruction);
-  // The whole frames and then the close-ups, over all 7 seconds.
-  assert.deepEqual(frameTimesUsed.slice(-6), ['1.20', '4.00', '6.80', '1.20', '4.00', '6.80']);
+  // The whole frames and then the close-ups, over all 8 seconds.
+  assert.deepEqual(frameTimesUsed.slice(-6), ['1.30', '4.50', '7.70', '1.30', '4.50', '7.70']);
   // Both looks stay on record.
   assert.deepEqual(result().checks.map(({ shot }) => shot), [1, 2, 2, 2, 1]);
   assert.ok(fileExists(join(folder, 'checks/shot-1-pixabay-a.json')) && fileExists(join(folder, 'checks/shot-1-pixabay-a-longer.json')));
@@ -365,7 +365,7 @@ test('the topic is dropped when the shots that passed are not enough for a video
     [{ replies: start, closeUps: [noLogo, hasLogo] }, /not right for its whole new length/],
     // The words name a place that the longer part doesn't confirm.
     [{ replies: [...start, says({ confirmsPlace: false })] }, /not right for its whole new length/],
-    [{ replies: start, clipSeconds: 7.9 }, /too short to fill the video/],
+    [{ replies: start, clipSeconds: 8.9 }, /too short to fill the video/],
     [{ replies: [says({ confirmsPlace: false }), ...threeWrong] }, /the other shots have no words/],
   ] as const) {
     const { run, folder } = setUp({ shots, ...options, replies: [...options.replies], closeUps: 'closeUps' in options ? [...options.closeUps] : [] });

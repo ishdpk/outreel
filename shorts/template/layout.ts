@@ -2,10 +2,10 @@
 // copied from DESIGN.md. It has no imports, because both Node and the browser that draws the video read it.
 
 /** Everything the template needs to draw one short. Files are inside the folder Remotion serves. */
-export type VideoProps = { shots: { file: string; frames: number; text: string | null }[]; endCardFrames: number; /** Shown on the first shot. */ cityLabel: string | null };
+export type VideoProps = { shots: { file: string; frames: number; text: string | null }[]; /** Shown on the first shot. */ cityLabel: string | null };
 
 export const COMPOSITION = 'quick-clip';
-export const FONTS = { text: 'newsreader.ttf', brand: 'newsreader-italic.ttf' };
+export const FONTS = { text: 'newsreader.ttf' };
 
 export const colors = { bg: '#0b0c0e', ink: '#ece6d8' };
 
@@ -26,7 +26,6 @@ export const text = { size: 68, line: 80, weight: 450, opticalSize: 68 };
  * like the words, because the grey for second lines is too dark on our shade over a white clip.
  */
 export const label = { size: 34, line: 45, weight: 450, opticalSize: 34, gap: 18 };
-export const wordmark = { size: 190, weight: 500, opticalSize: 72 };
 
 /** The slow fade in DESIGN.md section 6. */
 export const fadeSeconds = 0.3;

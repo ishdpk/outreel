@@ -97,7 +97,7 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 
 ## Add music
 
-1. Find a track on [Pixabay's music page](https://pixabay.com/music/). Pick one without singing, and listen to the start, because a short uses only the first 9 to 13 seconds.
+1. Find a track on [Pixabay's music page](https://pixabay.com/music/). Pick one without singing, and listen to the start, because a short uses only the first 8 to 12 seconds.
 2. Download it into `shorts/music/`.
 3. Copy an entry in `shorts/music.json` and change `file`, `title`, `artist`, `url` and `mood`.
 4. Set `inContentId` to `true` if the page says "Content ID Registered", or if you aren't sure. YouTube or Instagram may claim a video with such a track.
@@ -116,6 +116,8 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 | `names a place` for a cuisine | Add the word to `names` in `shorts/purposes/food.ts`, unless it is a real place or a restaurant |
 | Stopped at the spending cap | Raise `SHORTS_MAX_USD_PER_SHORT`, then use `--resume` |
 | A Gemini limit is reached | Wait until the time it gives, then use `--resume` |
+| `still has the old end card` | It was made before the end card was removed. Delete `cut.json` and `render.json` from its folder, then use `--resume` |
+| `Read the words before you post this` | A line may still sound like an AI after a second try. The short is made anyway |
 | The final check failed | Read `held-back.json` in the short's folder. There is no way to skip a check |
 
 To block a short yourself, put `not-for-publishing.json` in its folder with `{ "reason": "…" }`, then use `--resume`.
@@ -124,11 +126,11 @@ To block a short yourself, put `not-for-publishing.json` in its folder with `{ "
 
 Each short has a folder in `shorts/work/`. Every stage saves its answer there as `<stage>.json`, and a finished stage is not run again. The final check is the exception: it runs every time.
 
-1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food, 3 clips that fit the dish are enough, wherever they were filmed.
+1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food, 3 clips that fit the dish are enough, wherever they were filmed. If the words sound like an AI wrote them, Claude gets one more try.
 2. **Footage.** Lists up to six clips per shot and downloads the first. Clips that are too small, too short, marked as AI-made or of another city are skipped.
 3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and so is another dish than the one you asked for. Then the next is tried, up to three per shot.
 4. **Cut.** Trims and crops each clip to 1080 × 1920 at 30 frames a second, without sound.
-5. **Render.** Draws the words, the city's name if enough clips are proven to be of it, and the end card, then adds the music.
+5. **Render.** Draws the words, the city's name if enough clips are proven to be of it, then adds the music. The video ends on the last shot.
 6. **Final check.** Checks the finished file (shape, length, loudness, black or frozen picture) and its records (licenses, places, clips).
 
 **Spending.** Before each paid call, the builder adds that call's highest possible cost to what the short has used, and stops if the total would pass your cap. `spend.json` in the short's folder says what was spent. The prices are in `shorts/config.ts`, copied on 28 December 2026, so check them when you change a model.
@@ -141,7 +143,7 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 |---|---|
 | Models, prices, limits, shot lengths | `shorts/config.ts` |
 | Colors, sizes and where words go | `shorts/template/layout.ts` |
-| The end card, which says "stræ" | `EndCard` in `shorts/template/quick-clip.tsx` |
+| How the words on screen sound | `shorts/prompts/script.ts` and `shorts/purposes/`. The style is in [docs/writing-style.md](docs/writing-style.md), and the phrases to avoid in `shorts/lib/wording.ts` |
 | The instructions given to Claude and Gemini | `shorts/prompts/`, and `shorts/purposes/` for what differs by purpose |
 
 The space for words is set for Strae's app, which covers the top and bottom of the video.

@@ -25,7 +25,8 @@ export const ShotList = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
     format: z.enum(['quick', 'list', 'guide']),
-    city: z.string(),
+    /** Null for a purpose without a city. */
+    city: z.string().nullable(),
     title: z.string(),
     segments: z.array(Segment).min(1).max(12),
   })

@@ -10,6 +10,15 @@ export function readSetting(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+export type GeminiPlan = 'free' | 'paid';
+
+/** Google's plan for our Gemini key. Without the line it is free, the plan where Google may train on what we send. */
+export function readGeminiPlan(env: NodeJS.ProcessEnv): GeminiPlan {
+  const plan = env.GEMINI_PLAN?.trim().toLowerCase() || 'free';
+  if (plan !== 'free' && plan !== 'paid') throw new ShortsError('GEMINI_PLAN must be free or paid.');
+  return plan;
+}
+
 /** The most one short may cost, in US dollars. */
 export function readCap(env: NodeJS.ProcessEnv): number {
   const cap = Number(readSetting(env, CAP_NAME));

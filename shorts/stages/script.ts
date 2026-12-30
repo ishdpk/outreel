@@ -14,12 +14,13 @@ import { listClips, listSearches } from '../lib/clip-list.ts';
 import { ServiceError, ShortsError, TopicDropped } from '../lib/errors.ts';
 import { saveJson } from '../lib/files.ts';
 import { moodProblems, moodsToOffer, MOODS, MUSIC_FOLDER, type Mood } from '../lib/music.ts';
-import { homeOf } from '../lib/other-place.ts';
-import { choosePlaces, hasOurLetters, namesPlace, readPlaces, sightsOf, type PlaceChoice, type SavedPlaces } from '../lib/places.ts';
+import { choosePlaces, hasOurLetters, namesPlace, type PlaceChoice } from '../lib/places.ts';
 import { Tries } from '../lib/retry.ts';
-import { readSetting } from '../lib/settings.ts';
+import { readGeminiPlan, readSetting } from '../lib/settings.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
-import { scriptCorrection, scriptRequest, scriptRules } from '../prompts/script.ts';
+import { whereOf, type Where } from '../lib/where.ts';
+import { scriptCorrection, scriptRequest, scriptRulesFor } from '../prompts/script.ts';
+import { purposeOf } from '../purposes/purpose.ts';
 import { ShotList } from '../schema.ts';
 import { searchPixabay } from '../sources/pixabay.ts';
 import type { FoundClip } from '../sources/source.ts';
@@ -59,18 +60,20 @@ export const scriptStage: Stage = {
     const { request, folder, log } = context;
     // First, because without music there is no point in paying for a script.
     const moods = moodsToOffer(request, context.musicFolder ?? MUSIC_FOLDER);
-    const saved = readPlaces(context.placesFolder, request.city, request.areaId);
-    const places = choosePlaces(saved, request.topic, request.city);
+    const purpose = purposeOf(request, context.purposes);
+    const where = whereOf(context);
+    const places = where.home ? choosePlaces(where.saved, request.topic, where.home.city) : [];
     const tries = new Tries(log, context.retryWaitMs);
-    const clips = await findClips(context, tries, saved, places);
+    const clips = await findClips(context, tries, where);
     const offered = places.filter(({ name }) => clips.some(({ about }) => namesPlace(about, name)));
+    const rules = scriptRulesFor(purpose);
     const ask = scriptRequest(request, offered, moods, clips);
 
     let message = ask;
     for (let attempt = 1; ; attempt += 1) {
-      const answer = await tries.call(() => askClaude(context, message));
+      const answer = await tries.call(() => askClaude(context, rules, message));
       saveJson(join(folder, `script-answer-${attempt}.json`), answer);
-      const { shotList, mood, problems, text } = readAnswer(answer, request, places, moods, clips);
+      const { shotList, mood, problems, text } = readAnswer(answer, request, places, moods, clips, purpose.claims);
       if (shotList && mood) {
         log(`Mood: ${mood}${request.mood ? ', set by you' : ', chosen by Claude'}.`);
         return { shotList, places, mood, clips };
@@ -84,19 +87,18 @@ export const scriptStage: Stage = {
   },
 };
 
-async function findClips(context: StageContext, tries: Tries, { area }: SavedPlaces, places: PlaceChoice[]): Promise<FoundClip[]> {
+async function findClips(context: StageContext, tries: Tries, { home, sights }: Where): Promise<FoundClip[]> {
   const { request, workFolder, env, fetch, now, log } = context;
-  const home = homeOf(area, request.city);
   const search = { env, fetch, now, cacheFolder: join(workFolder, 'searches') };
   const found: FoundClip[] = [];
   for (const query of listSearches(request.topic, home)) found.push(...(await tries.call(() => searchPixabay(query, search))));
   const used = recentlyUsed(join(workFolder, 'used-clips.json'), request, now);
-  const clips = listClips(found, request.topic, home, sightsOf(area), used);
+  const clips = listClips(found, request.topic, home, sights, used, readGeminiPlan(env));
   log(`Found ${clips.length} clips for Claude to choose from.`);
   return clips;
 }
 
-async function askClaude({ env, fetch, spending }: StageContext, content: string): Promise<Anthropic.Message> {
+async function askClaude({ env, fetch, spending }: StageContext, rules: string, content: string): Promise<Anthropic.Message> {
   const client = new Anthropic({
     apiKey: readSetting(env, 'ANTHROPIC_API_KEY'),
     // Set here so that settings of other tools on this computer can't send our key somewhere else.
@@ -111,7 +113,7 @@ async function askClaude({ env, fetch, spending }: StageContext, content: string
   const body: Anthropic.MessageCreateParamsNonStreaming = {
     model: scriptModel.name,
     max_tokens: scriptModel.maxOutputTokens,
-    system: scriptRules,
+    system: rules,
     messages: [{ role: 'user', content }],
     output_config: { effort: scriptModel.effort, format: zodOutputFormat(Draft) },
   };
@@ -141,6 +143,7 @@ export function readAnswer(
   places: PlaceChoice[],
   moods: Mood[],
   clips: FoundClip[],
+  moreClaims: RegExp | null = null,
 ): { shotList: ShotList | null; mood?: Mood; problems: string[]; text: string } {
   const text = answer.content.filter((block) => block.type === 'text').at(-1)?.text ?? '';
   if (answer.stop_reason === 'refusal') throw new TopicDropped('Claude refused to write about this topic.');
@@ -166,20 +169,20 @@ export function readAnswer(
   if (!parsed.success) return { shotList: null, problems: issuesOf(parsed.error), text };
   // A person's choice always wins, so it isn't checked.
   const mood = request.mood ?? draft.data.mood;
-  const problems = [...(request.mood ? [] : moodRules(mood, moods, parsed.data, places)), ...quickClipProblems(parsed.data, places), ...fallbackProblems(parsed.data, places), ...undeclaredPlaces(draft.data, request.city, places), ...clipProblems(parsed.data, places, clips)];
+  const problems = [...(request.mood ? [] : moodRules(mood, moods, parsed.data, places)), ...quickClipProblems(parsed.data, places, moreClaims), ...fallbackProblems(parsed.data, places), ...undeclaredPlaces(draft.data, request.city, places), ...clipProblems(parsed.data, places, clips)];
   return { shotList: problems.length === 0 ? parsed.data : null, mood, problems, text };
 }
 
 function moodRules(mood: Mood, offered: Mood[], { city, segments }: ShotList, places: PlaceChoice[]): string[] {
   if (!offered.includes(mood)) return [`The mood ${mood} was not offered. Choose from: ${offered.join(', ')}`];
   // Only what viewers see and read. A name such as "Miami Beach" doesn't mean there is a beach in the shot.
-  const names = [city, ...places.map(({ name }) => name)];
+  const names = [...(city === null ? [] : [city]), ...places.map(({ name }) => name)];
   const withoutNames = (text: string) => names.reduce((rest, name) => rest.replaceAll(name, ''), text);
   return moodProblems(mood, segments.flatMap(({ screenText, mustShow }) => [screenText ?? '', mustShow]).map(withoutNames));
 }
 
 /** Places Claude says its text names, apart from the one it gave the ID of and that one's city. */
-function undeclaredPlaces({ segments }: z.infer<typeof Draft>, city: string, places: PlaceChoice[]): string[] {
+function undeclaredPlaces({ segments }: z.infer<typeof Draft>, city: string | null, places: PlaceChoice[]): string[] {
   return segments.flatMap(({ placeId, placesNamed }, index) => {
     const place = places.find(({ id }) => id === placeId);
     const others = placesNamed.filter((name) => !place || (name !== place.name && name !== city));
@@ -212,7 +215,7 @@ export function clipProblems({ city, segments }: ShotList, places: PlaceChoice[]
     return [
       (listed.length === 0 || clips.length > clipList.perShot) && `clips needs 1 to ${clipList.perShot} numbers from the list`,
       listed.length > 0 && texts.length === 0 && `its clips are too short. With this many shots, one has to be at least ${needed} s long`,
-      !includesName(backupQuery, city) && `backupQuery does not have the city, ${city}`,
+      city !== null && !includesName(backupQuery, city) && `backupQuery does not have the city, ${city}`,
       place && !texts.some((text) => namesPlace(text, place.name)) && `none of its clips names "${place.name}", so it can't be named`,
       ...asked.map(({ name, words }) => `mustShow asks for ${name} ("${words.exec(mustShow)![0]}"), and none of its clips has it`),
     ].flatMap((problem) => (problem ? [`Shot ${index + 1}: ${problem}`] : []));
@@ -236,8 +239,8 @@ export function fallbackProblems({ segments }: ShotList, places: PlaceChoice[]):
   return problems;
 }
 
-/** The rules for a quick clip that the shot list format itself doesn't hold. */
-export function quickClipProblems({ title, city, segments }: ShotList, places: PlaceChoice[]): string[] {
+/** The rules for a quick clip that the shot list format itself doesn't hold. `moreClaims` are words its purpose bans too. */
+export function quickClipProblems({ title, city, segments }: ShotList, places: PlaceChoice[], moreClaims: RegExp | null = null): string[] {
   const problems: string[] = [];
   if (segments.length > quickClip.maxShots) problems.push(`There are ${segments.length} shots. The most is ${quickClip.maxShots}`);
   // A sight's own name can hold a number.
@@ -265,14 +268,14 @@ export function quickClipProblems({ title, city, segments }: ShotList, places: P
     if (place && !screenText.includes(place.name)) report(`screenText does not name "${place.name}" exactly as listed`);
 
     // Once a sight is confirmed, its city is too. Without one, the city is a place like any other.
-    const rest = place ? screenText.replaceAll(place.name, 'it').replaceAll(city, 'it') : screenText;
+    const rest = place ? screenText.replaceAll(place.name, 'it').replaceAll(city ?? place.name, 'it') : screenText;
     if (/\p{N}/u.test(rest)) report('screenText has a number in it, which reads as a fact');
-    const claim = CLAIMS.exec(rest)?.[0];
+    const claim = (CLAIMS.exec(rest) ?? moreClaims?.exec(rest))?.[0];
     if (claim) report(`"${claim}" in screenText reads as a fact`);
     // One word, such as a park called "Park" or a city called "Nice", can also be an ordinary word.
-    const others = [...places.map(({ name }) => name), city].filter((name) => normalizeName(name).includes(' '));
+    const others = [...places.map(({ name }) => name), ...(city === null ? [] : [city])].filter((name) => normalizeName(name).includes(' '));
     const named = [...others.filter((name) => includesName(rest, name)), ...capitalized(rest)];
-    if (new RegExp(`(^|[^\\p{L}])${RegExp.escape(city)}([^\\p{L}]|$)`, 'u').test(rest)) named.push(city);
+    if (city !== null && new RegExp(`(^|[^\\p{L}])${RegExp.escape(city)}([^\\p{L}]|$)`, 'u').test(rest)) named.push(city);
     if (named.length > 0) report(`screenText names a place without its placeId: ${[...new Set(named)].join(', ')}`);
   });
   return problems;

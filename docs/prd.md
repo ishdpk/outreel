@@ -33,8 +33,10 @@ The product is for people who post short videos and don't want to edit them: cre
 | Purpose | Required | Optional |
 | --- | --- | --- |
 | Travel | City, from the cities we support. Topic, such as “bridge at sunrise” | Mood |
-| Food | Dish, drink or cuisine | City, setting (street food, home cooking, café, fine dining), mood |
-| Entertainment | Activity, such as live music or an arcade | City, time of day, mood |
+| Food | Dish, drink or cuisine | Setting (street food, home cooking, café, fine dining), mood |
+| Entertainment | Activity, such as live music or an arcade | Time of day, mood |
+
+Food and entertainment have no city for now, Ishaan decided on December 30, 2026. It can be added later.
 
 Mood is calm, dreamy, upbeat or epic, or left to the builder. Animated shorts replace the free-text field with a picker of drawings.
 
@@ -55,7 +57,7 @@ Narrated lists and guides come after launch. The builder's format has room for t
 - Stock footage is never presented as a specific restaurant, bar, hotel or venue.
 - Stock shorts state no facts. Animated ones may, with two independent sources for each fact.
 - Animated shorts carry a “Made with AI” label for their whole length.
-- No film or TV clips, celebrities, logos, children or recognizable faces.
+- No film or TV clips, games that can be recognized on a screen, celebrities, logos, children or recognizable faces.
 - The customer must watch the video before downloading it. The site shows the builder's own “check by eye” warnings next to it.
 - A short that fails or is dropped costs the customer nothing, and the site says why and what to try.
 

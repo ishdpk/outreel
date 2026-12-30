@@ -13,12 +13,7 @@ export const scriptModel = {
 
 export const footageCheck = {
   name: 'gemini-3.5-flash-lite',
-  /**
-   * Whether our Gemini key is on Google's free plan. Change it to 'paid' if billing is turned on, or
-   * the spending cap misses what the calls cost. On the free plan Google may train on what we send,
-   * so clips whose author said no to AI training are left out.
-   */
-  plan: 'free' as 'free' | 'paid',
+  /** Only counted when GEMINI_PLAN is paid in .env. */
   inputPrice: 0.3,
   outputPrice: 2.5,
   thinking: 'medium',

@@ -15,7 +15,7 @@ import { footageCheck } from '../config.ts';
 import type { StageContext } from '../stages/stage.ts';
 import { LimitReached, ServiceError, ShortsError } from './errors.ts';
 import { fileExists, readJson, saveJson } from './files.ts';
-import { readSetting } from './settings.ts';
+import { readGeminiPlan, readSetting, type GeminiPlan } from './settings.ts';
 
 const ADDRESS = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DAY_MS = 86_400_000;
@@ -34,11 +34,12 @@ type Question = { rules: string; text: string; /** JPEG files, as base64. */ pic
 export async function askGemini(context: StageContext, what: string, question: Question): Promise<GeminiAnswer> {
   const key = readSetting(context.env, 'GEMINI_API_KEY');
   await waitForTurn(context);
+  const plan = readGeminiPlan(context.env);
   const { maxInputTokens, maxOutputTokens } = footageCheck;
-  return context.spending.pay(what, costOf(maxInputTokens, maxOutputTokens), async () => {
+  return context.spending.pay(what, costOf(plan, maxInputTokens, maxOutputTokens), async () => {
     const answer = await send(context.fetch, key, question);
     const { total_input_tokens: input, total_output_tokens: output, total_thought_tokens: thought } = answer.usage;
-    return { answer, usd: costOf(input, output + thought) };
+    return { answer, usd: costOf(plan, input, output + thought) };
   });
 }
 
@@ -105,7 +106,7 @@ async function waitForTurn({ workFolder, geminiCallsFile, log, geminiGapMs = 60_
   saveJson(file, [...calls, Date.now()]);
 }
 
-function costOf(inputTokens: number, outputTokens: number): number {
-  if (footageCheck.plan === 'free') return 0;
+function costOf(plan: GeminiPlan, inputTokens: number, outputTokens: number): number {
+  if (plan === 'free') return 0;
   return (inputTokens * footageCheck.inputPrice + outputTokens * footageCheck.outputPrice) / 1_000_000;
 }

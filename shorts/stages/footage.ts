@@ -9,10 +9,12 @@ import { canUse } from '../lib/clip-list.ts';
 import { downloadVideo } from '../lib/download.ts';
 import { ClipUnavailable, ShortsError } from '../lib/errors.ts';
 import { readJson } from '../lib/files.ts';
-import { homeOf, isElsewhere } from '../lib/other-place.ts';
-import { namesIt, namesPlace, readPlaces, wordsOf } from '../lib/places.ts';
+import { isElsewhere } from '../lib/other-place.ts';
+import { namesIt, namesPlace, wordsOf } from '../lib/places.ts';
 import { Tries } from '../lib/retry.ts';
+import { readGeminiPlan } from '../lib/settings.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
+import { whereOf } from '../lib/where.ts';
 import { searchPixabay } from '../sources/pixabay.ts';
 import type { FoundClip } from '../sources/source.ts';
 import type { ScriptResult } from './script.ts';
@@ -27,7 +29,8 @@ export const footageStage: Stage = {
   async run(context): Promise<FootageResult> {
     const { request, folder, workFolder, fetch, now, log } = context;
     const { shotList, places, clips = [] } = readJson<ScriptResult>(join(folder, 'script.json'));
-    const home = homeOf(readPlaces(context.placesFolder, request.city, request.areaId).area, request.city);
+    const { home } = whereOf(context);
+    const plan = readGeminiPlan(context.env);
     const tries = new Tries(log, context.retryWaitMs);
     const search = { env: context.env, fetch, now, cacheFolder: join(workFolder, 'searches') };
     const find = (query: string) => tries.call(() => searchPixabay(query, search));
@@ -36,8 +39,8 @@ export const footageStage: Stage = {
     const used = recentlyUsed(join(workFolder, 'used-clips.json'), request, now);
     const elsewhere = new Set<string>();
     const isRight = (clip: FoundClip) => {
-      if (!canUse(clip, seconds, used)) return false;
-      if (!isElsewhere(clip.about, home)) return true;
+      if (!canUse(clip, seconds, used, plan)) return false;
+      if (home === null || !isElsewhere(clip.about, home)) return true;
       elsewhere.add(clipKey(clip));
       return false;
     };
@@ -98,8 +101,8 @@ async function downloadAll(context: StageContext, tries: Tries, clips: FoundClip
  * count there, or any clip of the city would pass. Then clips that name the place or the city come
  * first, because a tall clip of the wrong city is no use. Then tall ones, then the closest match.
  */
-export function rankClips(clips: FoundClip[], query: string, names: { place: string | null; city: string }): FoundClip[] {
-  const cityWords = wordsOf(names.city);
+export function rankClips(clips: FoundClip[], query: string, names: { place: string | null; city: string | null }): FoundClip[] {
+  const cityWords = names.city === null ? [] : wordsOf(names.city);
   const allWords = wordsOf(query);
   const ownWords = allWords.filter((word) => !cityWords.includes(word));
   const queryWords = ownWords.length > 0 ? ownWords : allWords;
@@ -112,7 +115,7 @@ export function rankClips(clips: FoundClip[], query: string, names: { place: str
   const score = (clip: FoundClip) => {
     const { place, city } = names;
     const isTall = clip.file.height > clip.file.width;
-    return Number(place !== null && namesIt(clip.about, place)) * 4 + Number(namesIt(clip.about, city)) * 2 + Number(isTall);
+    return Number(place !== null && namesIt(clip.about, place)) * 4 + Number(city !== null && namesIt(clip.about, city)) * 2 + Number(isTall);
   };
   return clips
     .filter((clip) => matches(clip) >= needed)

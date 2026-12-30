@@ -14,11 +14,15 @@ import { ClipUnavailable, ShortsError, TopicDropped } from '../lib/errors.ts';
 import { CLOSE_UPS, CROP, frameTimes, runFfmpeg, saveCloseUps, saveFrames } from '../lib/ffmpeg.ts';
 import { fileExists, readJson, saveJson } from '../lib/files.ts';
 import { askGemini, jsonOf, type GeminiAnswer } from '../lib/gemini.ts';
-import { homeOf, isElsewhere } from '../lib/other-place.ts';
-import { namesPlace, readPlaces, sightsOf } from '../lib/places.ts';
+import { isElsewhere } from '../lib/other-place.ts';
+import { namesPlace } from '../lib/places.ts';
 import { Tries } from '../lib/retry.ts';
+import { readGeminiPlan, type GeminiPlan } from '../lib/settings.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
-import { checkRequest, checkRules, logoRequest, logoRules } from '../prompts/footage-check.ts';
+import { whereOf } from '../lib/where.ts';
+import { checkRequest, checkRulesFor, logoRequest, logoRules } from '../prompts/footage-check.ts';
+import { purposeOf, type Purpose } from '../purposes/purpose.ts';
+import { travel } from '../purposes/travel.ts';
 import type { FoundClip } from '../sources/source.ts';
 import { downloadClip, type FootageResult } from './footage.ts';
 import type { ScriptResult } from './script.ts';
@@ -40,6 +44,9 @@ export const Verdict = z.object({
   reason: z.string(),
 });
 export type Verdict = z.infer<typeof Verdict>;
+/** The answers about places, as if nothing was seen, for a short without a city. Those questions aren't asked then. */
+const NO_PLACE = { landmarks: [], couldBeCity: true, recognizesCity: false, cityClue: '', confirmsPlace: false };
+const PlainVerdict = Verdict.omit({ landmarks: true, couldBeCity: true, recognizesCity: true, cityClue: true, confirmsPlace: true });
 /** The signs come first, so that Gemini has to look for them. */
 export const LogoCheck = z.object({ signs: z.array(z.string()), logos: z.boolean(), reason: z.string() });
 
@@ -55,17 +62,24 @@ const answerShape = (shape: z.ZodType) => JSON.stringify(z.toJSONSchema(shape));
 /** What every look has in common. */
 const LOOK = [footageCheck.name, footageCheck.thinking, String(footageCheck.frameWidth), CROP, CLOSE_UPS];
 /** Everything that decides what Gemini is asked, apart from the clip and the shot. */
-export const QUESTION_PARTS = [
-  ...LOOK, frameTimes(1).join(), checkRules, checkRequest('', '', null), logoRules, logoRequest, answerShape(Verdict), answerShape(LogoCheck),
+const questionPartsFor = (purpose: Purpose) => [
+  ...LOOK, frameTimes(1).join(), checkRulesFor(purpose), checkRequest('', purpose.hasCity ? '' : null, null), logoRules, logoRequest,
+  answerShape(purpose.hasCity ? Verdict : PlainVerdict), answerShape(LogoCheck),
 ];
 /** Stands for the questions as they are now, so the final check can tell when a clip passed older, easier ones. */
-export const QUESTIONS = createHash('sha256').update(QUESTION_PARTS.join('\n')).digest('hex').slice(0, 12);
+const questionsFor = (purpose: Purpose) => createHash('sha256').update(questionPartsFor(purpose).join('\n')).digest('hex').slice(0, 12);
+export const QUESTION_PARTS = questionPartsFor(travel);
+export const QUESTIONS = questionsFor(travel);
 /**
- * Older questions that were just as strict, so clips that passed them still count. The first is from
+ * Older questions for travel that were just as strict, so clips that passed them still count. The first is from
  * before Gemini was asked if it recognizes the city, which only decides the label. If a question gets
  * stricter, empty this list.
  */
 export const STILL_GOOD_QUESTIONS = ['fb803ad77a30'];
+/** The questions a clip may have passed, for the final check. */
+export function goodQuestions(purpose: Purpose): string[] {
+  return [questionsFor(purpose), ...(purpose.name === 'travel' ? STILL_GOOD_QUESTIONS : [])];
+}
 
 type Candidate = { clip: FoundClip; file: string; placeConfirmed: boolean; proven: boolean };
 
@@ -75,10 +89,9 @@ export const footageCheckStage: Stage = {
     const { folder, request, log } = context;
     const { shotList, places } = readJson<ScriptResult>(join(folder, 'script.json'));
     const footageFound = readJson<FootageResult>(join(folder, 'footage.json'));
-    const { area } = readPlaces(context.placesFolder, request.city, request.areaId);
-    const home = homeOf(area, request.city);
-    const sights = sightsOf(area);
-    const textProof = (clip: FoundClip) => cityInText(clip, home, sights);
+    const { home, sights } = whereOf(context);
+    const plan = readGeminiPlan(context.env);
+    const textProof = (clip: FoundClip) => (home === null ? null : cityInText(clip, home, sights));
     const tries = new Tries(log, context.retryWaitMs);
     const checks: ClipCheck[] = [];
     const shots: CheckedShot[] = [];
@@ -110,12 +123,12 @@ export const footageCheckStage: Stage = {
       for (const clip of queue) {
         const fits = found !== null && (place === null || found.placeConfirmed);
         if ((fits && found!.proven) || looked === footageCheck.clipsPerShot) break;
-        if (gone.has(clipKey(clip)) || !maySend(clip)) continue;
+        if (gone.has(clipKey(clip)) || !maySend(clip, plan)) continue;
         // The clip we have is right, and only lacks a proof. Another is worth a look only if its text has one
         // and no later shot wants it.
         if (fits && (textProof(clip) === null || isWanted(clip))) continue;
         // Free to find out. The footage of an older short was found before this was looked at.
-        if (isElsewhere(clip.about, home)) {
+        if (home !== null && isElsewhere(clip.about, home)) {
           log(`Shot ${index + 1}: skipped ${clip.credit.url}, because its text names another place.`);
           continue;
         }
@@ -132,7 +145,7 @@ export const footageCheckStage: Stage = {
 
         if (wrongForAll) gone.add(clipKey(clip));
         if (problems.length > 0) continue;
-        const candidate = { clip, file, placeConfirmed, proven: hasProof({ seen: citySeenIn(verdict), text: textProof(clip) }) };
+        const candidate = { clip, file, placeConfirmed, proven: home === null || hasProof({ seen: citySeenIn(verdict), text: textProof(clip) }) };
         if (!found || worth(candidate) > worth(found)) found = candidate;
       }
 
@@ -160,8 +173,8 @@ export const footageCheckStage: Stage = {
     }
     const leftOut = failed.map((shot) => ({ shot, reason: 'no clip passed the footage check' }));
     const cityLabel = cityLabelFor({ shots, checks }, home, sights);
-    log(`City label: ${cityLabel.text ?? 'none'}, because ${cityLabel.reason}. ${cityLabel.proofs.map(proofText).join('. ')}.`);
-    return { shots, leftOut, checks, questions: QUESTIONS, cityLabel };
+    if (home !== null) log(`City label: ${cityLabel.text ?? 'none'}, because ${cityLabel.reason}. ${cityLabel.proofs.map(proofText).join('. ')}.`);
+    return { shots, leftOut, checks, questions: questionsFor(purposeOf(request, context.purposes)), cityLabel };
   },
 };
 
@@ -202,8 +215,8 @@ async function problemWithRest(context: StageContext, tries: Tries, shots: Check
 }
 
 /** Checked again here because the footage may have been found under other settings. A missing mark counts as no. */
-function maySend(clip: FoundClip): boolean {
-  return footageCheck.plan === 'paid' || clip.noAiTraining === false;
+function maySend(clip: FoundClip, plan: GeminiPlan): boolean {
+  return plan === 'paid' || clip.noAiTraining === false;
 }
 
 /** Null when the clip can't be downloaded or read, so the next one is tried. */
@@ -225,8 +238,13 @@ async function look(context: StageContext, tries: Tries, file: string, seconds: 
   mkdirSync(folder, { recursive: true });
   const clipFile = join(context.folder, file);
   const about = { context, tries, seconds, folder };
+  const purpose = purposeOf(context.request, context.purposes);
+  const rules = checkRulesFor(purpose);
+  const pictures = () => saveFrames(run, clipFile, seconds, folder, name);
 
-  const verdict = await askOnce(about, name, Verdict, checkRules, ask, () => saveFrames(run, clipFile, seconds, folder, name));
+  const verdict = purpose.hasCity
+    ? await askOnce(about, name, Verdict, rules, ask, pictures)
+    : { ...NO_PLACE, ...(await askOnce(about, name, PlainVerdict, rules, ask, pictures)) };
   if (problemsOf(verdict).problems.length > 0) return verdict;
   const closer = await askOnce(about, `${name}-logos`, LogoCheck, logoRules, logoRequest, () => saveCloseUps(run, clipFile, seconds, folder, name));
   return closer.logos ? { ...verdict, logos: true, reason: closer.reason } : verdict;

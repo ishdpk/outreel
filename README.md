@@ -76,7 +76,7 @@ The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PA
 | `--mood <mood>` | `calm`, `dreamy`, `upbeat` or `epic`. Without it, the topic and Claude decide |
 | `--resume <short-id>` | Carry on from the stage that failed. Use it alone |
 
-Run one short at a time, because two at once can miscount the Gemini calls.
+Run one short at a time in this repo, because two at once can pick the same clips or music. A Strae short can run at the same time.
 
 ## Add your own city
 
@@ -133,7 +133,7 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 
 **Spending.** Before each paid call, the builder adds that call's highest possible cost to what the short has used, and stops if the total would pass your cap. `spend.json` in the short's folder says what was spent. The prices are in `shorts/config.ts`, copied on 28 December 2026, so check them when you change a model.
 
-**Gemini's free plan.** Google may train on what you send, and people may read it. Only frames and what the shot needs are sent. If you turn on billing, set `GEMINI_PLAN=paid` in `.env`, or the cap won't count those calls. On the paid plan, clips whose author said no to AI training can be used too. Calls are counted in `~/.strae/gemini-calls.json`. Strae's own copy uses the same file on purpose, so both share one count if they use the same key on one computer.
+**Gemini's free plan.** Google may train on what you send, and people may read it. Only frames and what the shot needs are sent. If you turn on billing, set `GEMINI_PLAN=paid` in `.env`, or the cap won't count those calls. On the paid plan, clips whose author said no to AI training can be used too. Calls are counted in `~/.strae/gemini-calls.json`. Strae's own copy uses the same file on purpose, so both share one count if they use the same key on one computer. They can run at the same time: each waits for its turn.
 
 ## Change how it looks
 

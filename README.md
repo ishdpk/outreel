@@ -60,7 +60,7 @@ npm run shorts -- --format quick --topic "Brooklyn Bridge at sunrise" --city "Ne
 For food, name a dish, a drink or a cuisine. There is no city, so step 4 above isn't needed:
 
 ```sh
-npm run shorts -- --format quick --purpose food --topic "ramen" --setting street-food
+npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 ```
 
 The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PASS or FAIL for each final check, then lists any clips that nothing proves are of your city. Look at those before you use the video.

@@ -5,7 +5,7 @@
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --area <area-id>
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --mood upbeat
 //   npm run shorts -- --format quick --purpose travel --topic "…" --city "<city>"
-//   npm run shorts -- --format quick --purpose food --topic "ramen" --setting street-food
+//   npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 //   npm run shorts -- --resume <short-id>
 
 import { mkdirSync, rmSync } from 'node:fs';

@@ -4,6 +4,7 @@
 //   npm run shorts -- --format quick --topic "sunrise by the lake" --city "<city>"
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --area <area-id>
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --mood upbeat
+//   npm run shorts -- --format quick --purpose travel --topic "…" --city "<city>"
 //   npm run shorts -- --resume <short-id>
 
 import { mkdirSync, rmSync } from 'node:fs';
@@ -16,9 +17,10 @@ import { normalizeName } from '../places/clean.ts';
 import { printable, ShortsError, TopicDropped } from './lib/errors.ts';
 import { fileExists, readJson, saveJson } from './lib/files.ts';
 import { MOODS } from './lib/music.ts';
-import { readCap } from './lib/settings.ts';
+import { readCap, readGeminiPlan } from './lib/settings.ts';
 import { Spending } from './lib/spending.ts';
 import { clipKey, markUsed } from './lib/used-clips.ts';
+import { purposeOf, PURPOSES } from './purposes/purpose.ts';
 import { cutStage } from './stages/cut.ts';
 import { finalCheckStage } from './stages/final-check.ts';
 import { footageCheckStage, type FootageCheckResult } from './stages/footage-check.ts';
@@ -34,8 +36,9 @@ type Setup = Omit<StageContext, 'request' | 'folder' | 'spending'>;
 
 /** Makes or carries on with one short, and returns its ID. */
 export async function runShort(args: string[], setup: Setup, allStages: Stage[] = stages): Promise<string> {
-  // Read before anything is made, so a missing cap stops the run at once.
+  // Read before anything is made, so a missing cap or a mistyped plan stops the run at once.
   const cap = readCap(setup.env);
+  readGeminiPlan(setup.env);
   const request = readRequest(args, setup);
   const folder = join(setup.workFolder, request.id);
   const spending = new Spending(join(folder, 'spend.json'), cap);
@@ -72,10 +75,13 @@ export async function runShort(args: string[], setup: Setup, allStages: Stage[] 
   return request.id;
 }
 
-function readRequest(args: string[], { workFolder, now }: Setup): ShortRequest {
+function readRequest(args: string[], setup: Setup): ShortRequest {
+  const { workFolder } = setup;
   const options = readOptions(args);
   if (options.resume !== undefined) {
-    if (options.mood !== undefined) throw new ShortsError('--mood only works when you start a short, not with --resume.');
+    for (const name of ['mood', 'purpose'] as const) {
+      if (options[name] !== undefined) throw new ShortsError(`--${name} only works when you start a short, not with --resume.`);
+    }
     const file = join(workFolder, options.resume, 'request.json');
     if (!/^[a-z0-9-]+$/.test(options.resume) || !fileExists(file)) throw new ShortsError('There is no short with that ID.');
     if (fileExists(join(workFolder, options.resume, DROPPED))) {
@@ -83,15 +89,32 @@ function readRequest(args: string[], { workFolder, now }: Setup): ShortRequest {
     }
     return readJson(file);
   }
+  return newRequest(options, setup);
+}
+
+/** What a person can ask for. The names are those of the options on the command line. */
+export type Wanted = { format?: string; purpose?: string; topic?: string; city?: string; area?: string; mood?: string };
+
+/** Checks what someone asks for and saves it as a new short. Nothing here is paid for. */
+export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<Setup, 'workFolder' | 'now' | 'purposes'>): ShortRequest {
   const topic = options.topic?.trim();
   const city = options.city?.trim();
-  if (!topic || !city) throw new ShortsError('Say what to make: --format quick --topic "…" --city "…", or --resume <short-id>.');
+  const name = PURPOSES.find((one) => one === (options.purpose ?? 'travel').trim().toLowerCase());
+  if (!name) throw new ShortsError(`--purpose has to be one of: ${PURPOSES.join(', ')}.`);
+  const { hasCity } = purposeOf({ purpose: name }, purposes);
+  if (!topic || (hasCity && !city)) {
+    throw new ShortsError(`Say what to make: --format quick --topic "…"${hasCity ? ' --city "…"' : ''}, or --resume <short-id>.`);
+  }
+  // Said out loud, because a video that quietly ignores the city would look like a mistake.
+  if (!hasCity && (options.city ?? options.area) !== undefined) throw new ShortsError(`A ${name} short has no city, so leave out --city and --area.`);
   if (options.format !== 'quick') throw new ShortsError('Only --format quick is built so far.');
 
   const mood = MOODS.find((one) => one === options.mood?.trim().toLowerCase()) ?? null;
   if (options.mood !== undefined && !mood) throw new ShortsError(`--mood has to be one of: ${MOODS.join(', ')}.`);
 
-  const request: ShortRequest = { id: newId(topic, workFolder, now), format: 'quick', topic, city, areaId: options.area ?? null, mood };
+  const request: ShortRequest = {
+    id: newId(topic, workFolder, now), format: 'quick', purpose: name, topic, city: hasCity ? city! : null, areaId: options.area ?? null, mood,
+  };
   mkdirSync(join(workFolder, request.id), { recursive: true });
   saveJson(join(workFolder, request.id, 'request.json'), request);
   return request;
@@ -103,6 +126,7 @@ function readOptions(args: string[]) {
       args,
       options: {
         format: { type: 'string' },
+        purpose: { type: 'string' },
         topic: { type: 'string' },
         city: { type: 'string' },
         area: { type: 'string' },

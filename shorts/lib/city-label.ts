@@ -28,7 +28,8 @@ export function hasProof({ seen, text }: Pick<CityProof, 'seen' | 'text'>): bool
   return seen !== null || text !== null;
 }
 
-export function cityLabelFor(footage: Pick<FootageCheckResult, 'shots' | 'checks'>, home: Home, sights: string[]): CityLabel {
+export function cityLabelFor(footage: Pick<FootageCheckResult, 'shots' | 'checks'>, home: Home | null, sights: string[]): CityLabel {
+  if (home === null) return { text: null, reason: 'this short has no city', proofs: [] };
   const proofs = footage.shots.map(({ shot, clip }) => ({
     shot,
     clip: clipKey(clip),

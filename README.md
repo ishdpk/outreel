@@ -40,6 +40,7 @@ cp .env.example .env
 | `ANTHROPIC_API_KEY` | Your Claude key |
 | `PIXABAY_API_KEY` | Your Pixabay key |
 | `GEMINI_API_KEY` | Your Gemini key |
+| `GEMINI_PLAN` | `free`, or `paid` if billing is on for that key. Left out, it means `free` |
 | `SHORTS_MAX_USD_PER_SHORT` | The most one short may cost, in US dollars, such as `0.50` |
 
 **3. Download some music.** The music files are not in this repo. Open `shorts/music.json`, follow a track's `url`, and download it into a new folder called `shorts/music/`, keeping the exact name in `file`. One track per mood (`calm`, `dreamy`, `upbeat`, `epic`) is enough to start.
@@ -61,6 +62,7 @@ The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PA
 | Option | What it does |
 |---|---|
 | `--format quick` | The kind of video. `quick` is the only one built so far |
+| `--purpose <purpose>` | `travel`, which is also what you get without it. `food` and `entertainment` are next, and stop with a message until they are built |
 | `--topic "…"` | What the video is about |
 | `--city "…"` | The city |
 | `--area <id>` | The area's ID in your areas file. Leave it out if the area is called the same as the city |
@@ -99,7 +101,7 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 
 | Message | What to do |
 |---|---|
-| A setting is missing | Fill it in, in `.env` |
+| A setting is missing or mistyped | Correct it in `.env` |
 | `node: .env: not found` | Run `cp .env.example .env`, then fill it in |
 | No saved places | Run `npm run places`, and check `--area` |
 | No music for this short | Download one of the tracks it lists, or start again with another `--mood`. Nothing has been paid for yet |
@@ -123,7 +125,7 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 
 **Spending.** Before each paid call, the builder adds that call's highest possible cost to what the short has used, and stops if the total would pass your cap. `spend.json` in the short's folder says what was spent. The prices are in `shorts/config.ts`, copied on 28 December 2026, so check them when you change a model.
 
-**Gemini's free plan.** Google may train on what you send, and people may read it. Only frames and what the shot needs are sent. If you turn on billing, change `plan` in `shorts/config.ts` to `paid`, or the cap won't count those calls. Calls are counted in `~/.strae/gemini-calls.json`. Strae's own copy uses the same file on purpose, so both share one count if they use the same key on one computer.
+**Gemini's free plan.** Google may train on what you send, and people may read it. Only frames and what the shot needs are sent. If you turn on billing, set `GEMINI_PLAN=paid` in `.env`, or the cap won't count those calls. On the paid plan, clips whose author said no to AI training can be used too. Calls are counted in `~/.strae/gemini-calls.json`. Strae's own copy uses the same file on purpose, so both share one count if they use the same key on one computer.
 
 ## Change how it looks
 
@@ -132,7 +134,7 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 | Models, prices, limits, shot lengths | `shorts/config.ts` |
 | Colors, sizes and where words go | `shorts/template/layout.ts` |
 | The end card, which says "stræ" | `EndCard` in `shorts/template/quick-clip.tsx` |
-| The instructions given to Claude and Gemini | `shorts/prompts/` |
+| The instructions given to Claude and Gemini | `shorts/prompts/`, and `shorts/purposes/` for what differs by purpose |
 
 The space for words is set for Strae's app, which covers the top and bottom of the video.
 
@@ -141,6 +143,7 @@ The space for words is set for Strae's app, which covers the top and bottom of t
 | Folder | What is in it |
 |---|---|
 | `shorts/` | The builder: `run.ts` runs the stages in `stages/`, with shared parts in `lib/` |
+| `shorts/purposes/` | One file for each kind of short, with its audience, tone and banned words. Travel is the only one so far |
 | `shorts/fixtures/` | Saved answers from each service, so tests need no keys |
 | `places/` | Reads places from Overture |
 | `cities/` | A list of the world's cities, used to notice clips filmed somewhere else |

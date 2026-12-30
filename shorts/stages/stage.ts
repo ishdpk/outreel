@@ -2,13 +2,17 @@ import type { RunFfmpeg, RunFfprobe } from '../lib/ffmpeg.ts';
 import type { Mood } from '../lib/music.ts';
 import type { DrawVideo } from '../lib/remotion.ts';
 import type { Spending } from '../lib/spending.ts';
+import type { PurposeName, Purposes } from '../purposes/purpose.ts';
 
 /** What someone asked for. Saved first, so even a short with no script yet can be resumed. */
 export type ShortRequest = {
   id: string;
   format: 'quick';
+  /** Missing in older shorts, which are all travel. */
+  purpose?: PurposeName;
   topic: string;
-  city: string;
+  /** Null for a purpose without a city. */
+  city: string | null;
   /** Which file of saved places to use, when its name is not the city's. */
   areaId: string | null;
   /** The mood a person set with --mood. It wins over Claude's choice. Missing in older shorts. */
@@ -28,6 +32,8 @@ export type StageContext = {
   now: Date;
   /** Tests put a stand-in here, so they need no internet. */
   fetch: typeof fetch;
+  /** Tests put a purpose of their own here. */
+  purposes?: Purposes;
   /** Tests set 0. */
   retryWaitMs?: number;
   /** The least time between two Gemini calls. Tests set 0. */

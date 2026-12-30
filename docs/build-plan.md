@@ -4,7 +4,7 @@ How the website in [prd.md](prd.md) gets built, in order. Terms were checked on 
 
 ## Steps
 
-Eleven steps, most of them one pull request each. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
+Eleven steps, most of them one pull request each. Step 2 takes three: the groundwork, food, then entertainment. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
 
 | Step | What it delivers | Done when | Needed from Ishaan |
 | --- | --- | --- | --- |
@@ -36,17 +36,17 @@ It can't be pointed at food or entertainment by changing the prompt alone. These
 | Part | Today | Change |
 | --- | --- | --- |
 | `prompts/script.ts` | Writes “silent travel videos” for travelers | Each purpose brings its own audience, tone and examples |
-| `lib/clip-list.ts` | Drops a topic unless 3 clips name the city and fit the topic | Without a city, 3 clips that fit the subject are enough |
-| `stages/footage-check.ts` | Rejects a clip that couldn't be the city | Asks about the city only when there is one, and about the dish or activity instead |
+| `lib/clip-list.ts` | Drops a topic unless 3 clips name the city and fit the topic | Food and entertainment have no city, so 3 clips that fit the subject are enough |
+| `stages/footage-check.ts` | Rejects a clip that couldn't be the city | Asks about the city for travel only, and about the dish or activity instead. For entertainment, also rejects a film, TV show or game that can be recognized on a screen |
 | `lib/places.ts` | Stops if the city has no saved places | Needed for travel only. Food and entertainment name no venue |
-| `stages/final-check.ts` | Checks place names and the city label | Skips those two when there is no city, and keeps every other check |
-| `lib/used-clips.ts` | One list for everyone, by city, for 30 days | One list for each customer, or popular topics run out of footage |
+| `stages/final-check.ts` | Checks place names and the city label | Keeps every check. Without a city, those two make sure that no place is named and no city is shown |
+| `lib/used-clips.ts` | One list for everyone, by city, for 30 days | By purpose when there is no city. In step 4, one list for each customer, or popular topics run out of footage |
 | `template/` | “stræ” end card, words placed for Strae's app | No end card. A single shot grows from 7 to 8 seconds, so every video still reaches 8. Words stay clear of the TikTok and Reels buttons |
-| `run.ts` | Reads typed commands, one short at a time | Takes a request object, so the website can call it |
-| `lib/gemini.ts` | Free plan, calls counted in a file | Paid plan, calls counted in the database |
+| `run.ts` | Reads typed commands, one short at a time | Checks a request object in `newRequest`, so the website can use the same rules |
+| `lib/gemini.ts` | Free plan, calls counted in a file | Paid plan with `GEMINI_PLAN=paid`. In step 4, calls counted in the database |
 | `music.json` | All 13 tracks are marked as registered with Content ID | Tracks that aren't, because customers will post these videos |
 
-Each purpose becomes one settings file in `shorts/purposes/`, holding its fields, prompt text, moods and check questions. The stages stay shared. Travel must behave exactly as it does now, so its existing tests have to pass unchanged.
+Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel must behave exactly as it does now, so its existing tests have to pass unchanged.
 
 ## How it fits together
 

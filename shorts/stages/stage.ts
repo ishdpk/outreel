@@ -1,6 +1,7 @@
 import type { RunFfmpeg, RunFfprobe } from '../lib/ffmpeg.ts';
 import type { Mood } from '../lib/music.ts';
 import type { DrawVideo } from '../lib/remotion.ts';
+import type { StyleName } from '../lib/styles.ts';
 import type { Spending } from '../lib/spending.ts';
 import type { PurposeName, Purposes } from '../purposes/purpose.ts';
 
@@ -11,6 +12,8 @@ export type ShortRequest = {
   /** Missing in older shorts, which are all travel. */
   purpose?: PurposeName;
   topic: string;
+  /** What the words do. Missing in older shorts, which have captions. */
+  style?: StyleName;
   /** Null for a purpose without a city. */
   city: string | null;
   /** Which file of saved places to use, when its name is not the city's. */

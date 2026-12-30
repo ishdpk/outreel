@@ -44,6 +44,9 @@ export const quickClip = {
   maxQueryLength: 100,
 } as const;
 
+/** The most characters each kind of words can have in the styles that aren't captions. A longer chat would run off its part of the screen. */
+export const words = { headline: 56, label: 26, closer: 40, message: 42, minMessages: 4, maxMessages: 6, wholeChat: 140 } as const;
+
 /** The clips Claude is shown before it writes. */
 export const clipList = {
   maxClips: 25,

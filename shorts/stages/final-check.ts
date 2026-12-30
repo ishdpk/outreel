@@ -4,6 +4,7 @@
 
 import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { finalCheck, music, video } from '../config.ts';
 import { cityLabelFor, hasProof, labelProblems, lastLook, proofText } from '../lib/city-label.ts';
@@ -15,12 +16,12 @@ import type { Home } from '../lib/other-place.ts';
 import { clipKey } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
 import { purposeOf } from '../purposes/purpose.ts';
-import type { ShotList } from '../schema.ts';
+import type { Overlay, ShotList } from '../schema.ts';
 import { shade } from '../template/layout.ts';
 import type { CutResult } from './cut.ts';
 import { goodQuestions, QUESTIONS, STILL_GOOD_QUESTIONS, type FootageCheckResult } from './footage-check.ts';
 import type { RenderResult } from './render.ts';
-import { quickClipProblems, type ScriptResult, type WordRules } from './script.ts';
+import { quickClipProblems, wordsOn, type ScriptResult, type WordRules } from './script.ts';
 import type { Stage } from './stage.ts';
 
 /** `problems` is empty for a check that passed. `found` is what was measured. */
@@ -61,7 +62,7 @@ export const finalCheckStage: Stage = {
       measured('Black or frozen picture', stillsOf(run, file, shotFrames).then(blackAndFrozenCheck)),
       measured('Blank picture', Promise.all(cut.shots.map(({ frames }, i) => flattestFrame(run, segments[i], frames))).then(blankCheck)),
       measured('Same shots as were cut', likeness(run, file, segments, shotFrames).then(sameShotsCheck)),
-      recordsCheck(footage, cut, render),
+      recordsCheck(footage, cut, render, shotList.overlay),
       scriptShotsCheck(shotList, footage),
       footageCheckedCheck(footage, goodQuestions(purpose)),
       repeatCheck(footage),
@@ -206,10 +207,11 @@ export function valuesOf(said: string, name: string, frames: number): number[] {
 }
 
 /** Without this, an old video could pass with the newer records of other clips or words. */
-export function recordsCheck({ shots }: FootageCheckResult, cut: CutResult, { shown }: RenderResult): Check {
+export function recordsCheck({ shots }: FootageCheckResult, cut: CutResult, { shown, overlay: drawn }: RenderResult, overlay?: Overlay): Check {
   const name = 'Records match the video';
   if (!shown) return check(name, '', ['it was made before we recorded which clips and words are in a video']);
   return check(name, 'the clips and words are the ones that were checked', [
+    !isDeepStrictEqual(drawn, overlay) && 'the video shows other words than the script',
     (shown.length !== shots.length || cut.shots.length !== shots.length) && 'the video has another number of shots',
     ...shots.flatMap(({ clip, screenText }, i) => [
       (shown[i]?.clip !== clipKey(clip) || cut.shots[i]?.clip !== clipKey(clip)) && `shot ${i + 1} is another clip than the one that was checked`,
@@ -297,7 +299,7 @@ export function factsCheck(shotList: ShotList, { shots }: FootageCheckResult, pl
   // A shot that isn't in the script is reported by scriptShotsCheck.
   const segments = shots.filter(({ shot }) => shotList.segments[shot - 1]).map(({ shot, screenText, placeId }) => ({ ...shotList.segments[shot - 1], screenText, placeId }));
   return check('No facts stated', 'no numbers, claims or voice', [
-    !segments.some(({ screenText }) => screenText?.trim()) && 'the video has no words',
+    !wordsOn({ overlay: shotList.overlay, segments }).some((words) => words?.trim()) && 'the video has no words',
     ...quickClipProblems({ ...shotList, segments }, places, words),
   ]);
 }

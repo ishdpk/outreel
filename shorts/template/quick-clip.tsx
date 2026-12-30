@@ -1,4 +1,5 @@
-// What a quick clip looks like: each shot with its line of text, and nothing after the last one.
+// What a quick clip looks like: each shot with its words, and nothing after the last one. The styles other
+// than captions are drawn in overlay.tsx.
 // The music is added afterwards by FFmpeg.
 
 import { loadFont } from '@remotion/fonts';
@@ -7,22 +8,25 @@ import type { ReactNode } from 'react';
 import { AbsoluteFill, Easing, interpolate, Series, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 import { video } from '../config.ts';
+import { OverlayWords, City } from './overlay.tsx';
 import { colors, fadeSeconds, FONTS, label, shade, text, textArea, type VideoProps } from './layout.ts';
 
 // Rendering waits for it, and fails if it is missing.
-void loadFont({ family: 'Newsreader', url: staticFile(FONTS.text), weight: '200 800' });
+void loadFont({ family: 'TikTok Sans', url: staticFile(FONTS.text), weight: '300 900' });
 
-export function QuickClip({ shots, cityLabel }: VideoProps) {
+export function QuickClip({ shots, cityLabel, style = 'captions', overlay }: VideoProps) {
   return (
     <AbsoluteFill style={{ backgroundColor: colors.bg }}>
       <Series>
         {shots.map((shot, index) => (
           <Series.Sequence key={shot.file} durationInFrames={shot.frames}>
             <Video src={staticFile(shot.file)} muted disallowFallbackToOffthreadVideo style={{ width: '100%', height: '100%' }} />
-            <Words text={shot.text} city={index === 0 ? cityLabel : null} />
+            {!overlay && <Words text={shot.text} city={index === 0 ? cityLabel : null} />}
+            {overlay && index === 0 && cityLabel !== null && <City name={cityLabel} />}
           </Series.Sequence>
         ))}
       </Series>
+      {overlay && <OverlayWords shots={shots} style={style} overlay={overlay} />}
     </AbsoluteFill>
   );
 }
@@ -46,7 +50,7 @@ function Words({ text: words, city }: { text: string | null; city: string | null
           padding: `0 ${video.width - textArea.right}px 0 ${textArea.left}px`,
           backgroundColor: dark,
           color: colors.ink,
-          fontFamily: 'Newsreader',
+          fontFamily: 'TikTok Sans',
           fontSize: text.size,
           lineHeight: `${text.line}px`,
           fontVariationSettings: `'opsz' ${text.opticalSize}, 'wght' ${text.weight}`,

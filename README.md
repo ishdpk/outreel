@@ -63,6 +63,16 @@ For food, name a dish, a drink or a cuisine. There is no city, so step 4 above i
 npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 ```
 
+`--style` picks what the words do. Leave it out and the shorts take turns:
+
+| Style | What it looks like |
+|---|---|
+| `group-chat` | A chat between two friends pops up over the footage, bubble by bubble |
+| `this-or-that` | A question with two sides, one shot each, and a last line that dares viewers to pick |
+| `top-3` | A countdown from 3 to 1 with the numbers on screen from the start |
+| `one-line` | One joke stays on screen over 3 to 5 quick shots |
+| `captions` | A line of text on each shot, the way it was before. Only made if you ask for it |
+
 The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PASS or FAIL for each final check, then lists any clips that nothing proves are of your city. Look at those before you use the video.
 
 | Option | What it does |
@@ -73,6 +83,7 @@ The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PA
 | `--city "…"` | The city. Travel only |
 | `--area <id>` | The area's ID in your areas file. Leave it out if the area is called the same as the city |
 | `--setting <setting>` | `street-food`, `home-cooking`, `cafe` or `fine-dining`. Food only. Clips that fit it go first, but it is no promise |
+| `--style <style>` | What the words do, from the table above |
 | `--mood <mood>` | `calm`, `dreamy`, `upbeat` or `epic`. Without it, the topic and Claude decide |
 | `--resume <short-id>` | Carry on from the stage that failed. Use it alone |
 
@@ -143,10 +154,11 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 |---|---|
 | Models, prices, limits, shot lengths | `shorts/config.ts` |
 | Colors, sizes and where words go | `shorts/template/layout.ts` |
+| The styles: shots, lengths and which ones there are | `shorts/lib/styles.ts`, and their look in `shorts/template/overlay.tsx` |
 | How the words on screen sound | `shorts/prompts/script.ts` and `shorts/purposes/`. The style is in [docs/writing-style.md](docs/writing-style.md), and the phrases to avoid in `shorts/lib/wording.ts` |
 | The instructions given to Claude and Gemini | `shorts/prompts/`, and `shorts/purposes/` for what differs by purpose |
 
-The space for words is set for Strae's app, which covers the top and bottom of the video.
+Captions keep the space for words that Strae's app needs. The other styles stay clear of what TikTok and Instagram draw at the top, bottom and right.
 
 ## What is where
 
@@ -181,6 +193,6 @@ No license has been chosen for this code yet. Strae's own repo says all rights r
 
 - **Remotion** is free for a company of up to three people, freelancers included. [Check its license](https://www.remotion.dev/docs/license) before a fourth joins.
 - **Pixabay** footage and music follow [its terms](https://pixabay.com/service/terms/). Each short's records keep the author, link and license of every clip.
-- **Newsreader**, the typeface, is under the SIL Open Font License 1.1, in `assets/fonts/newsreader-license.txt`.
+- **TikTok Sans**, the typeface, is under the SIL Open Font License 1.1, in `assets/fonts/tiktok-sans-license.txt`.
 - **The city list** is made from [GeoNames](https://www.geonames.org/) data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was changed: small places and suburbs of big cities are left out, and each city has a radius worked out from its population.
 - **The sample places** come from Overture Maps places data, from Meta, under the [CDLA Permissive 2.0 license](https://cdla.dev/permissive-2-0/).

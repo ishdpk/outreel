@@ -11,7 +11,9 @@ import { loudnessOf, runFfmpeg, runFfprobe, videoFacts, type RunFfmpeg } from '.
 import { readJson } from '../lib/files.ts';
 import { MUSIC_FOLDER, trackFor, type Track } from '../lib/music.ts';
 import { drawVideo } from '../lib/remotion.ts';
+import { styleNameOf } from '../lib/styles.ts';
 import { clipKey } from '../lib/used-clips.ts';
+import type { Overlay } from '../schema.ts';
 import type { ClipCredit } from '../sources/source.ts';
 import { FONTS, type VideoProps } from '../template/layout.ts';
 import type { CutResult } from './cut.ts';
@@ -26,6 +28,8 @@ export type RenderResult = {
   loudness: number;
   /** What is really in this video, so the final check notices when the other records change later. */
   shown: { clip: string; text: string | null }[];
+  /** The words of the whole video as drawn. Missing for captions. */
+  overlay?: Overlay;
   /** The city's name as drawn on the first shot. Missing in older shorts, which have none. */
   cityLabel?: string | null;
   /** What the app shows, with each clip's ID and license for our own records. */
@@ -49,7 +53,7 @@ export const renderStage: Stage = {
     // From the shots, because a cut made when videos had an end card says two seconds more.
     const seconds = frames / video.fps;
     const musicFolder = context.musicFolder ?? MUSIC_FOLDER;
-    const { mood } = readJson<ScriptResult>(join(folder, 'script.json'));
+    const { mood, shotList } = readJson<ScriptResult>(join(folder, 'script.json'));
     const track = trackFor(request.id, mood ?? null, { workFolder: context.workFolder, musicFolder });
 
     // Remotion only sees files in one folder, so everything it needs is copied there.
@@ -61,6 +65,8 @@ export const renderStage: Stage = {
     const props: VideoProps = {
       shots: cut.shots.map(({ frames }, i) => ({ file: `shot-${i + 1}.mp4`, frames, text: shots[i].screenText })),
       cityLabel: cityLabel?.text ?? null,
+      style: styleNameOf(request),
+      ...(shotList?.overlay ? { overlay: shotList.overlay } : {}),
     };
     cut.shots.forEach(({ file }, i) => copyFileSync(join(folder, file), join(served, props.shots[i].file)));
 
@@ -96,6 +102,7 @@ export const renderStage: Stage = {
       loudness,
       shown: cut.shots.map(({ clip }, i) => ({ clip, text: shots[i].screenText })),
       cityLabel: props.cityLabel,
+      ...(props.overlay ? { overlay: props.overlay } : {}),
       credits: {
         footage: shots.map(({ clip }) => ({ ...clip.credit, license: clip.license })),
         music: `${track.title} by ${track.artist}`,

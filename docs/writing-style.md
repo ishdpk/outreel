@@ -4,6 +4,8 @@ The style for every purpose, and why. Ishaan chose the voice on December 30, 202
 
 ## The voice
 
+This holds for every style. The points about lines told in order are for captions.
+
 - **A friend's text, not a caption.** Relatable, dry, in everyday words. At most one joke per video, and plain remarks around it.
 - **The first line earns the second.** It names something viewers recognize in themselves, or starts a thought they want to see finished. It never introduces the topic.
 - **One thought per video.** The lines are told in order, and the last one is the payoff.
@@ -15,6 +17,21 @@ The style for every purpose, and why. Ishaan chose the voice on December 30, 202
 | Travel | Sore feet, one more street, too many photos, a late dinner | “You said you'd be back by dinner”, then “Okay, one more bridge” |
 | Food | Just one bite, sharing that isn't sharing, dessert after being full | “Me: I'm not even hungry”, then “Okay but look at that crust” |
 | Entertainment, when it is built | Leaving late, losing your voice, one more game, the walk home | “You said you'd leave early”, then “That was before this song” |
+
+## The styles
+
+Captions still sounded like an ad, so on December 30, 2026 Ishaan chose four styles that give the words a job instead. Without `--style`, shorts take turns.
+
+| Style | Why it should hold people | Example |
+| --- | --- | --- |
+| Group chat | Viewers stay to see how it ends | “u hungry”, “no”, “I'm getting pizza”, “omw” |
+| This or that | Viewers want to answer | “Crust or cheese?”, “You only get one” |
+| Top 3 | All three numbers show from the start, so viewers wait for number 1 | “Pizza slices, ranked”, then “Cold, next morning” as number 1 |
+| One line | One joke, and the footage is the punchline | “me after saying I wasn't hungry” |
+
+Lists led Virlo's travel formats for accounts with a breakout video. The reasons for the other three are our judgment, so real shorts have to prove them.
+
+The rules are the same as before: no numbers or claims in Claude's words (our code writes 1, 2 and 3), and no places, businesses or people. In a chat, the two people are made up, so they can say what they did.
 
 ## What the research says
 

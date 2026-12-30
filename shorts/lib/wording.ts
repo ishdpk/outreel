@@ -9,14 +9,15 @@ const TELLS: { name: string; words: RegExp }[] = [
   { name: 'a list of three', words: /\b\w+, \w+(,| and|, and) \w+[.?]?$|^\w+\. \w+\. \w+\.?$/i },
 ];
 
-/** What to change, one line for each. Empty if the lines sound fine. */
-export function wordingProblems(lines: (string | null)[]): string[] {
-  const problems = lines.flatMap((line, index) =>
+/** What to change, one line for each. Empty if the lines sound fine. Only captions are compared with each other, because a question repeats its two sides. */
+export function wordingProblems(lines: (string | null)[], canCompareStarts = true): string[] {
+  const problems = lines.flatMap((line) =>
     TELLS.flatMap(({ name, words }) => {
       const found = line === null ? null : words.exec(line);
-      return found ? [`Shot ${index + 1}: "${found[0].trim()}" sounds like an AI wrote it (${name}). Say it the way a friend would text it`] : [];
+      return found ? [`"${line}": "${found[0].trim()}" sounds like an AI wrote it (${name}). Say it the way a friend would text it`] : [];
     }),
   );
+  if (!canCompareStarts) return problems;
   const starts = lines.flatMap((line) => line?.toLowerCase().match(/[\p{L}'’]+/u)?.[0] ?? []);
   const twice = starts.find((word, i) => starts.indexOf(word) !== i);
   if (twice) problems.push(`More than one line starts with "${twice}". Start each one differently`);

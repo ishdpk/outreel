@@ -83,7 +83,7 @@ function setUp(answers: (object | number)[], env: NodeJS.ProcessEnv = {}, hits: 
   return { setup, sent, lines, saved, workFolder, searched };
 }
 
-const args = ['--format', 'quick', '--topic', 'Brooklyn Bridge at sunrise', '--city', 'New York', '--area', 'sample'];
+const args = ['--format', 'quick', '--style', 'captions', '--topic', 'Brooklyn Bridge at sunrise', '--city', 'New York', '--area', 'sample'];
 
 test("Claude's saved answer becomes a shot list, and its cost is kept", async () => {
   const { setup, sent, saved } = setUp([good]);

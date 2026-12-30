@@ -78,8 +78,9 @@ test('the template gets each shot with its words, and every file it needs', asyn
       { file: 'shot-2.mp4', frames: 55, text: null },
     ],
     cityLabel: null,
+    style: 'captions',
   });
-  assert.deepEqual(drawn[0].files, ['newsreader.ttf', 'shot-1.mp4', 'shot-2.mp4']);
+  assert.deepEqual(drawn[0].files, ['shot-1.mp4', 'shot-2.mp4', 'tiktok-sans.ttf']);
   assert.ok(existsSync(join(folder, `${ID}.mp4`)));
   assert.equal(result().frames, 105);
 });

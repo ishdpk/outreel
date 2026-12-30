@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
-import { footage, footageCheck, shotSeconds, video } from '../config.ts';
+import { footage, footageCheck, video } from '../config.ts';
 import { cityInText, cityLabelFor, hasProof, proofText, type CityLabel } from '../lib/city-label.ts';
 import { ClipUnavailable, ShortsError, TopicDropped } from '../lib/errors.ts';
 import { CLOSE_UPS, CROP, frameTimes, runFfmpeg, saveCloseUps, saveFrames } from '../lib/ffmpeg.ts';
@@ -18,6 +18,7 @@ import { isElsewhere } from '../lib/other-place.ts';
 import { namesPlace } from '../lib/places.ts';
 import { Tries } from '../lib/retry.ts';
 import { readGeminiPlan, type GeminiPlan } from '../lib/settings.ts';
+import { styleOf } from '../lib/styles.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
 import { checkRequest, checkRulesFor, logoRequest, logoRules } from '../prompts/footage-check.ts';
@@ -194,12 +195,15 @@ function worth({ placeConfirmed, proven }: Candidate): number {
  */
 async function problemWithRest(context: StageContext, tries: Tries, shots: CheckedShot[], checks: ClipCheck[]): Promise<string | null> {
   if (shots.length === 0) return '';
-  if (!shots.some(({ screenText }) => screenText?.trim())) return ', and the other shots have no words';
+  const { shotList, places } = readJson<ScriptResult>(join(context.folder, 'script.json'));
+  const style = styleOf(context.request);
+  if (!style.canLoseShots) return ', and this style needs every shot';
+  if (!shotList.overlay && !shots.some(({ screenText }) => screenText?.trim())) return ', and the other shots have no words';
   const total = shots.reduce((sum, { seconds }) => sum + seconds, 0);
   if (total >= video.minSeconds) return null;
 
-  const { shotList, places } = readJson<ScriptResult>(join(context.folder, 'script.json'));
-  const seconds = shotSeconds[shots.length];
+  const seconds = style.seconds[shots.length];
+  if (seconds === undefined) return ', and too few shots are left';
   for (const one of shots) {
     const { shot, clip, placeId } = one;
     if (clip.seconds < seconds + footage.spareSeconds) return `, and the clip of shot ${shot} is too short to fill the video`;

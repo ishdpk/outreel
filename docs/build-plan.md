@@ -10,7 +10,7 @@ Eleven steps, most of them one pull request each. Step 2 takes three: the ground
 | --- | --- | --- | --- |
 | 1. Ground rules | The PRD and this plan, a short README update and a `CLAUDE.md` in the repo. GitHub runs the tests on every pull request | A pull request shows a green check | — |
 | 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel still finds and checks footage as before, and one real short of each purpose passes the final check | Claude, Pixabay and paid Gemini keys |
-| 3. Our look | Safe text area, new music list, and the Three picks type | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
+| 3. Our look | Safe text area for captions, and a new music list. Three picks became the top 3 style in step 2 | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
 | 4. Worker and database | Tables, queue, storage, and a worker that runs the builder | A row added by hand becomes a stored video, and a worker stopped halfway carries on | A Supabase project |
 | 5. Site | Sign-in, form, progress, My shorts, download with credits | A new account makes a stock short of each purpose without the terminal | — |
 | 6. Online for invited people | Site and worker on Railway, limits, error alerts | Five invited people each make a short | Final name, domain, Railway account, five testers |

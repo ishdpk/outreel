@@ -1,8 +1,8 @@
 # Outreel
 
-> **Where this is going:** this repo is becoming a website called Outreel (a working name) that makes travel, food and entertainment shorts, from stock footage or animation. [docs/prd.md](docs/prd.md) says what it will be, and [docs/build-plan.md](docs/build-plan.md) says how it gets built. The rest of this page is what works today: travel shorts, made from the terminal.
+> **Where this is going:** this repo is becoming a website called Outreel (a working name) that makes travel, food and entertainment shorts, from stock footage or animation. [docs/prd.md](docs/prd.md) says what it will be, and [docs/build-plan.md](docs/build-plan.md) says how it gets built. The rest of this page is what works today: travel and food shorts, made from the terminal.
 
-Makes short vertical travel videos from a topic. You give it a topic and a city, and it finds stock footage, writes the on-screen words, checks the footage, cuts it, adds music and saves a finished MP4 of 8 to 15 seconds.
+Makes short vertical travel and food videos from a topic. You give it a topic, and a city for travel, and it finds stock footage, writes the on-screen words, checks the footage, cuts it, adds music and saves a finished MP4 of 8 to 15 seconds.
 
 ```
 topic → script → footage → footage check → cut → render → final check → <short-id>.mp4
@@ -57,15 +57,22 @@ npm run places -- --areas places/fixtures/areas.json
 npm run shorts -- --format quick --topic "Brooklyn Bridge at sunrise" --city "New York" --area sample-manhattan
 ```
 
+For food, name a dish, a drink or a cuisine. There is no city, so step 4 above isn't needed:
+
+```sh
+npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
+```
+
 The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PASS or FAIL for each final check, then lists any clips that nothing proves are of your city. Look at those before you use the video.
 
 | Option | What it does |
 |---|---|
 | `--format quick` | The kind of video. `quick` is the only one built so far |
-| `--purpose <purpose>` | `travel`, which is also what you get without it. `food` and `entertainment` are next, and stop with a message until they are built |
+| `--purpose <purpose>` | `travel` or `food`. Without it you get travel. `entertainment` is next, and stops with a message until it is built |
 | `--topic "…"` | What the video is about |
-| `--city "…"` | The city |
+| `--city "…"` | The city. Travel only |
 | `--area <id>` | The area's ID in your areas file. Leave it out if the area is called the same as the city |
+| `--setting <setting>` | `street-food`, `home-cooking`, `cafe` or `fine-dining`. Food only. Clips that fit it go first, but it is no promise |
 | `--mood <mood>` | `calm`, `dreamy`, `upbeat` or `epic`. Without it, the topic and Claude decide |
 | `--resume <short-id>` | Carry on from the stage that failed. Use it alone |
 
@@ -105,7 +112,8 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 | `node: .env: not found` | Run `cp .env.example .env`, then fill it in |
 | No saved places | Run `npm run places`, and check `--area` |
 | No music for this short | Download one of the tracks it lists, or start again with another `--mood`. Nothing has been paid for yet |
-| The topic was dropped | Pixabay has too little footage that fits. Try another topic. A dropped topic can't be resumed |
+| The topic was dropped | Pixabay has too little footage that fits. Try another topic, or a plainer word for a dish, such as "noodles". A dropped topic can't be resumed |
+| `names a place` for a cuisine | Add the word to `names` in `shorts/purposes/food.ts`, unless it is a real place or a restaurant |
 | Stopped at the spending cap | Raise `SHORTS_MAX_USD_PER_SHORT`, then use `--resume` |
 | A Gemini limit is reached | Wait until the time it gives, then use `--resume` |
 | The final check failed | Read `held-back.json` in the short's folder. There is no way to skip a check |
@@ -116,9 +124,9 @@ To block a short yourself, put `not-for-publishing.json` in its folder with `{ "
 
 Each short has a folder in `shorts/work/`. Every stage saves its answer there as `<stage>.json`, and a finished stage is not run again. The final check is the exception: it runs every time.
 
-1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill.
+1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food, 3 clips that fit the dish are enough, wherever they were filmed.
 2. **Footage.** Lists up to six clips per shot and downloads the first. Clips that are too small, too short, marked as AI-made or of another city are skipped.
-3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and the next is tried, up to three per shot.
+3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and so is another dish than the one you asked for. Then the next is tried, up to three per shot.
 4. **Cut.** Trims and crops each clip to 1080 × 1920 at 30 frames a second, without sound.
 5. **Render.** Draws the words, the city's name if enough clips are proven to be of it, and the end card, then adds the music.
 6. **Final check.** Checks the finished file (shape, length, loudness, black or frozen picture) and its records (licenses, places, clips).
@@ -143,7 +151,7 @@ The space for words is set for Strae's app, which covers the top and bottom of t
 | Folder | What is in it |
 |---|---|
 | `shorts/` | The builder: `run.ts` runs the stages in `stages/`, with shared parts in `lib/` |
-| `shorts/purposes/` | One file for each kind of short, with its audience, tone and banned words. Travel is the only one so far |
+| `shorts/purposes/` | One file for each kind of short, with its audience, tone and banned words. So far travel and food |
 | `shorts/fixtures/` | Saved answers from each service, so tests need no keys |
 | `places/` | Reads places from Overture |
 | `cities/` | A list of the world's cities, used to notice clips filmed somewhere else |

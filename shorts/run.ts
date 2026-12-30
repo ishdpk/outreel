@@ -5,6 +5,7 @@
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --area <area-id>
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --mood upbeat
 //   npm run shorts -- --format quick --purpose travel --topic "…" --city "<city>"
+//   npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 //   npm run shorts -- --resume <short-id>
 
 import { mkdirSync, rmSync } from 'node:fs';
@@ -20,7 +21,7 @@ import { MOODS } from './lib/music.ts';
 import { readCap, readGeminiPlan } from './lib/settings.ts';
 import { Spending } from './lib/spending.ts';
 import { clipKey, markUsed } from './lib/used-clips.ts';
-import { purposeOf, PURPOSES } from './purposes/purpose.ts';
+import { CHOICE_OPTIONS, purposeOf, PURPOSES, type ChoiceOption, type Purpose } from './purposes/purpose.ts';
 import { cutStage } from './stages/cut.ts';
 import { finalCheckStage } from './stages/final-check.ts';
 import { footageCheckStage, type FootageCheckResult } from './stages/footage-check.ts';
@@ -79,7 +80,7 @@ function readRequest(args: string[], setup: Setup): ShortRequest {
   const { workFolder } = setup;
   const options = readOptions(args);
   if (options.resume !== undefined) {
-    for (const name of ['mood', 'purpose'] as const) {
+    for (const name of ['mood', 'purpose', ...CHOICE_OPTIONS] as const) {
       if (options[name] !== undefined) throw new ShortsError(`--${name} only works when you start a short, not with --resume.`);
     }
     const file = join(workFolder, options.resume, 'request.json');
@@ -93,7 +94,7 @@ function readRequest(args: string[], setup: Setup): ShortRequest {
 }
 
 /** What a person can ask for. The names are those of the options on the command line. */
-export type Wanted = { format?: string; purpose?: string; topic?: string; city?: string; area?: string; mood?: string };
+export type Wanted = { format?: string; purpose?: string; topic?: string; city?: string; area?: string; mood?: string } & Partial<Record<ChoiceOption, string>>;
 
 /** Checks what someone asks for and saves it as a new short. Nothing here is paid for. */
 export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<Setup, 'workFolder' | 'now' | 'purposes'>): ShortRequest {
@@ -101,7 +102,8 @@ export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<
   const city = options.city?.trim();
   const name = PURPOSES.find((one) => one === (options.purpose ?? 'travel').trim().toLowerCase());
   if (!name) throw new ShortsError(`--purpose has to be one of: ${PURPOSES.join(', ')}.`);
-  const { hasCity } = purposeOf({ purpose: name }, purposes);
+  const purpose = purposeOf({ purpose: name }, purposes);
+  const { hasCity } = purpose;
   if (!topic || (hasCity && !city)) {
     throw new ShortsError(`Say what to make: --format quick --topic "…"${hasCity ? ' --city "…"' : ''}, or --resume <short-id>.`);
   }
@@ -112,12 +114,26 @@ export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<
   const mood = MOODS.find((one) => one === options.mood?.trim().toLowerCase()) ?? null;
   if (options.mood !== undefined && !mood) throw new ShortsError(`--mood has to be one of: ${MOODS.join(', ')}.`);
 
+  const choice = readChoice(options, purpose);
   const request: ShortRequest = {
-    id: newId(topic, workFolder, now), format: 'quick', purpose: name, topic, city: hasCity ? city! : null, areaId: options.area ?? null, mood,
+    id: newId(topic, workFolder, now), format: 'quick', purpose: name, topic, city: hasCity ? city! : null, areaId: options.area ?? null, mood, choice,
   };
   mkdirSync(join(workFolder, request.id), { recursive: true });
   saveJson(join(workFolder, request.id, 'request.json'), request);
   return request;
+}
+
+/** The one thing a purpose lets a person add to the topic, or null. */
+function readChoice(options: Wanted, { name, topic }: Purpose): string | null {
+  const mine = topic?.choice;
+  for (const option of CHOICE_OPTIONS) {
+    if (options[option] !== undefined && option !== mine?.option) throw new ShortsError(`A ${name} short has no --${option}.`);
+  }
+  const wanted = mine && options[mine.option]?.trim().toLowerCase();
+  if (!mine || wanted === undefined) return null;
+  const values = Object.keys(mine.values);
+  if (!values.includes(wanted)) throw new ShortsError(`--${mine.option} has to be one of: ${values.join(', ')}.`);
+  return wanted;
 }
 
 function readOptions(args: string[]) {
@@ -131,6 +147,7 @@ function readOptions(args: string[]) {
         city: { type: 'string' },
         area: { type: 'string' },
         mood: { type: 'string' },
+        setting: { type: 'string' },
         resume: { type: 'string' },
       },
     }).values;

@@ -6,6 +6,7 @@ import type { FoundClip } from '../sources/source.ts';
 import { TopicDropped } from './errors.ts';
 import { isElsewhere, namesHome, type Home } from './other-place.ts';
 import { namesIt, namesPlace, wordsOf } from './places.ts';
+import type { Purpose } from '../purposes/purpose.ts';
 import type { GeminiPlan } from './settings.ts';
 import { clipKey } from './used-clips.ts';
 
@@ -26,36 +27,65 @@ export function canUse(clip: FoundClip, seconds: number, used: Set<string>, plan
 }
 
 /** Short searches find more of a city than long ones, because Pixabay matches loosely. */
-export function listSearches(topic: string, home: Home | null): string[] {
-  const all = home ? [`${home.city} ${topic}`, home.city, ...(home.country ? [`${home.city} ${home.country}`] : [])] : [topic];
+export function listSearches(topic: string, { city, country }: Home): string[] {
+  return asSearches([`${city} ${topic}`, city, ...(country ? [`${city} ${country}`] : [])]);
+}
+
+/** The searches for a topic without a city. `choice` is what the person added to it, such as a setting. */
+export function topicSearches(topic: string, { search }: TopicRules, choice: string[]): string[] {
+  return asSearches([topic, ...(wordsOf(topic).includes(search) ? [] : [`${topic} ${search}`]), ...choice.slice(0, 1).map((words) => `${topic} ${words}`)]);
+}
+
+function asSearches(all: string[]): string[] {
   return [...new Set(all.map((query) => query.slice(0, quickClip.maxQueryLength).trim()))];
 }
 
 /**
  * The clips Claude can write for: first those of the city that fit the topic, then others of the
- * city, then those that fit the topic and name no place. `sights` are the city's landmarks. Without a
- * city, every clip that fits the topic will do, wherever it was filmed.
+ * city, then those that fit the topic and name no place. `sights` are the city's landmarks.
  */
-export function listClips(found: FoundClip[], topic: string, home: Home | null, sights: string[], used: Set<string>, plan: GeminiPlan = 'free'): FoundClip[] {
+export function listClips(found: FoundClip[], topic: string, home: Home, sights: string[], used: Set<string>, plan: GeminiPlan = 'free'): FoundClip[] {
   const shortest = Math.min(...Object.values(shotSeconds));
   const usable = [...new Map(found.map((clip) => [clipKey(clip), clip])).values()].filter(
-    (clip) => canUse(clip, shortest, used, plan) && (home === null || !isElsewhere(clip.about, home)),
+    (clip) => canUse(clip, shortest, used, plan) && !isElsewhere(clip.about, home),
   );
-  const fits = fitsTopic(topic, home?.city ?? null);
-  if (home === null) {
-    const fitting = usable.filter(fits);
-    if (fitting.length < clipList.minClips) {
-      throw new TopicDropped(
-        `There is not enough footage of "${topic}", so this topic is dropped before Claude is paid. ${fitting.length} usable clips fit it, and it takes ${clipList.minClips}. A plainer word may find more.`,
-      );
-    }
-    return fitting.slice(0, clipList.maxClips);
-  }
+  const fits = fitsTopic(topic, home.city);
   const isOfCity = ({ about }: FoundClip) => namesHome(about, home) || sights.some((name) => namesPlace(about, name));
   const ofCity = usable.filter(isOfCity);
   const fitting = ofCity.filter(fits);
   if (fitting.length < clipList.minClips) throw new TopicDropped(tooFew(home.city, topic, ofCity, fitting.length));
   return [...fitting, ...ofCity.filter((clip) => !fits(clip)), ...usable.filter((clip) => !isOfCity(clip) && fits(clip))].slice(0, clipList.maxClips);
+}
+
+type TopicRules = NonNullable<Purpose['topic']>;
+
+/**
+ * The clips Claude can write for when there is no city, wherever they were filmed. Those with more of
+ * the topic's words come first, and then those that fit what the person added to it.
+ */
+export function listTopicClips(found: FoundClip[], topic: string, { vague }: TopicRules, choice: string[], used: Set<string>, plan: GeminiPlan): FoundClip[] {
+  const shortest = Math.min(...Object.values(shotSeconds));
+  const empty = new Set([...VAGUE, ...wordsIn(vague.join(' '))]);
+  const wanted = wordsIn(topic).filter((word) => !empty.has(word));
+  const ranked = [...new Map(found.map((clip) => [clipKey(clip), clip])).values()]
+    .filter((clip) => canUse(clip, shortest, used, plan))
+    .map((clip) => {
+      const words = new Set(wordsIn(clip.about));
+      return {
+        clip,
+        shared: wanted.filter((word) => words.has(word)).length,
+        isChosen: choice.some((phrase) => wordsIn(phrase).every((word) => words.has(word))),
+      };
+    })
+    // At least half of the words, and at least one: a topic of only vague words would fit every clip.
+    .filter(({ shared }) => shared > 0 && shared >= wanted.length / 2)
+    .sort((a, b) => b.shared - a.shared || Number(b.isChosen) - Number(a.isChosen));
+  if (ranked.length < clipList.minClips) {
+    throw new TopicDropped(
+      `There is not enough footage of "${topic}", so this topic is dropped before Claude is paid. ${ranked.length} usable clips fit it, and it takes ${clipList.minClips}. A plainer or more specific word may find more.`,
+    );
+  }
+  return ranked.slice(0, clipList.maxClips).map(({ clip }) => clip);
 }
 
 /** "beaches" is "beach", "ferries" is "ferry" and "boats" is "boat". */
@@ -65,13 +95,14 @@ function singular(word: string): string {
   return word.replace(/(?<=ch|sh|x|ss)es$|s$/, '');
 }
 
+function wordsIn(text: string): string[] {
+  return [...new Set(wordsOf(text).map(singular))];
+}
+
 /** At least half of the topic's words, where "boats" is also "boat". */
-function fitsTopic(topic: string, city: string | null): (clip: FoundClip) => boolean {
-  const wordsIn = (text: string) => [...new Set(wordsOf(text).map(singular))];
-  const cityWords = city === null ? [] : wordsIn(city);
+function fitsTopic(topic: string, city: string): (clip: FoundClip) => boolean {
+  const cityWords = wordsIn(city);
   const wanted = wordsIn(topic).filter((word) => !cityWords.includes(word) && !VAGUE.has(word));
-  // With a city, any clip of it fits such a topic. Without one, any clip at all would.
-  if (city === null && wanted.length === 0) return () => false;
   return ({ about }) => {
     const words = new Set(wordsIn(about));
     return wanted.filter((word) => words.has(word)).length >= Math.ceil(wanted.length / 2);

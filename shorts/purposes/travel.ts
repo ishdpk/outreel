@@ -18,6 +18,8 @@ export const travel: Purpose = {
       'Where two fit, the feel decides: a lively beach is upbeat, and a sweeping drone shot of an island is epic.',
     ],
   },
-  check: { kind: 'travel', viewers: 'Travelers' },
+  check: { kind: 'travel', viewers: 'Travelers', questions: [] },
   claims: null,
+  names: null,
+  topic: null,
 };

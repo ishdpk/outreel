@@ -1,5 +1,5 @@
-// Travel must stay as it was, and a purpose without a city must get through every stage. Food and
-// entertainment aren't built yet, so a stand-in for food is used here.
+// Travel must stay as it was, and a purpose without a city must get through every stage. Food is
+// the example here, and what only food does is in food.test.ts.
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -12,7 +12,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { footageCheck } from '../config.ts';
 import { samplePlaces } from '../fixtures/sample-area.ts';
-import { listClips } from '../lib/clip-list.ts';
+import { listTopicClips } from '../lib/clip-list.ts';
 import { readJson, saveJson } from '../lib/files.ts';
 import type { GeminiAnswer } from '../lib/gemini.ts';
 import { readTracks } from '../lib/music.ts';
@@ -28,17 +28,8 @@ import { footageStage } from '../stages/footage.ts';
 import type { RenderResult } from '../stages/render.ts';
 import { scriptStage, type ScriptResult } from '../stages/script.ts';
 import type { ShortRequest } from '../stages/stage.ts';
-import type { Purpose } from './purpose.ts';
-import { travel } from './travel.ts';
+import { food } from './food.ts';
 
-const food: Purpose = {
-  name: 'food',
-  hasCity: false,
-  script: { ...travel.script, kind: 'food', audience: 'They are for hungry people.', reader: 'the viewer', mustShowExample: 'a bowl of soup' },
-  check: { kind: 'food', viewers: 'Diners' },
-  claims: /\bhealthy\b/i,
-};
-const purposes = { travel, food };
 const NOW = new Date(2026, 11, 28, 12);
 const saved = <T>(name: string) => readJson<T>(join(import.meta.dirname, `../fixtures/${name}.json`));
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -52,23 +43,25 @@ test('without a city, nobody is asked about one', () => {
   const [script, check] = [scriptRulesFor(food), checkRulesFor(food)];
   assert.match(script, /silent food videos/);
   assert.match(script, /must not name any place, business, event or person/);
-  assert.match(check, /short food videos.*Diners will trust/);
+  assert.match(check, /short food videos.*Hungry people will trust/);
   for (const word of ['Put the city in it', 'list of places', 'traveler']) assert.ok(!script.includes(word), word);
   for (const word of ['couldBeCity', 'recognizesCity', 'landmarks', 'confirmsPlace', 'Travelers']) assert.ok(!check.includes(word), word);
   for (const word of ['showsShot', 'logos', 'children', 'clearFaces', 'looksAiMade']) assert.ok(check.includes(word), word);
 });
 
 test('a request is checked before anything is made', () => {
-  const setup = { workFolder: mkdtempSync(join(tmpdir(), 'shorts-')), now: NOW, purposes };
+  const setup = { workFolder: mkdtempSync(join(tmpdir(), 'shorts-')), now: NOW };
   const ask = (more: object) => newRequest({ format: 'quick', topic: 'Ramen', ...more }, setup);
   assert.throws(() => ask({ purpose: 'sports' }), /has to be one of: travel, food, entertainment/);
   assert.throws(() => ask({ purpose: 'entertainment' }), /can't make entertainment shorts yet. It can make: travel, food/);
   assert.throws(() => ask({}), /--city/);
   for (const more of [{ city: 'Tokyo' }, { area: 'sample' }]) assert.throws(() => ask({ purpose: 'food', ...more }), /food short has no city/);
-  assert.throws(() => newRequest({ format: 'quick', topic: 'Ramen', purpose: 'food' }, { ...setup, purposes: undefined }), /can't make food shorts yet/);
+  assert.throws(() => ask({ city: 'New York', setting: 'cafe' }), /travel short has no --setting/);
+  assert.throws(() => ask({ purpose: 'food', setting: 'space' }), /--setting has to be one of: street-food/);
 
-  const { purpose, city } = ask({ purpose: 'food' });
-  assert.deepEqual([purpose, city], ['food', null]);
+  const { purpose, city, choice } = ask({ purpose: 'food', setting: 'Street-Food' });
+  assert.deepEqual([purpose, city, choice], ['food', null, 'street-food']);
+  assert.equal(ask({ purpose: 'food' }).choice, null);
   assert.equal(ask({ city: 'New York' }).purpose, 'travel');
 });
 
@@ -79,17 +72,17 @@ const found = (id: string, about: string, more: Partial<FoundClip> = {}): FoundC
 
 test('without a city, clips from anywhere fit, but only of the topic', () => {
   const clips = [found('1', 'Ramen. ramen, japan'), found('2', 'Ramen in Osaka'), found('3', 'Noodles. ramen'), found('4', 'Pizza. italy')];
-  const list = (topic: string, from = clips) => listClips(from, topic, null, [], new Set()).map(({ credit }) => credit.id);
+  const list = (topic: string, from = clips) => listTopicClips(from, topic, food.topic!, [], new Set(), 'free').map(({ credit }) => credit.id);
   assert.deepEqual(list('ramen'), ['1', '2', '3']);
   assert.throws(() => list('ramen', clips.slice(1)), /2 usable clips fit it, and it takes 3/);
   // It has no word that says what to show, so every clip would fit.
-  assert.throws(() => list('the view'), /0 usable clips fit/);
+  for (const topic of ['the view', 'delicious food']) assert.throws(() => list(topic), /0 usable clips fit/);
 });
 
 test('the Gemini plan decides which clips may be sent', () => {
   const clips = ['1', '2', '3'].map((id) => found(id, 'ramen', { noAiTraining: true }));
-  assert.throws(() => listClips(clips, 'ramen', null, [], new Set(), 'free'), /0 usable clips/);
-  assert.equal(listClips(clips, 'ramen', null, [], new Set(), 'paid').length, 3);
+  assert.throws(() => listTopicClips(clips, 'ramen', food.topic!, [], new Set(), 'free'), /0 usable clips/);
+  assert.equal(listTopicClips(clips, 'ramen', food.topic!, [], new Set(), 'paid').length, 3);
   assert.deepEqual([{}, { GEMINI_PLAN: '' }, { GEMINI_PLAN: ' Paid ' }].map(readGeminiPlan), ['free', 'free', 'paid']);
   assert.throws(() => readGeminiPlan({ GEMINI_PLAN: 'payed' }), /free or paid/);
 });
@@ -104,7 +97,7 @@ test('without a city, used clips are counted for each purpose', () => {
 });
 
 /** A food short with stand-ins for every service, and Claude's words for its first shot. */
-function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first spoonful') {
+function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first spoonful', isDish = [true]) {
   const workFolder = mkdtempSync(join(tmpdir(), 'shorts-'));
   const musicFolder = join(workFolder, 'music');
   mkdirSync(musicFolder);
@@ -120,11 +113,11 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
     })),
   };
   const good = saved<Anthropic.Message>('claude-quick');
-  const seen = { seen: 'Soup', showsShot: true, logos: false, children: false, clearFaces: false, looksAiMade: false, reason: 'It is ramen.' };
+  const seen = { seen: 'Soup', showsShot: true, showsSubject: true, logos: false, children: false, clearFaces: false, looksAiMade: false, reason: 'It is ramen.' };
   const gemini = saved<GeminiAnswer>('gemini-check-pass');
   const [sent, searched, lines]: string[][] = [[], [], []];
   const setup = {
-    workFolder, musicFolder, purposes, retryWaitMs: 0, geminiGapMs: 0, now: NOW,
+    workFolder, musicFolder, retryWaitMs: 0, geminiGapMs: 0, now: NOW,
     // Empty, so a stage that still looks for a city's places fails.
     placesFolder: join(workFolder, 'no-places'),
     env: { ANTHROPIC_API_KEY: 'a', PIXABAY_API_KEY: 'b', GEMINI_API_KEY: 'c', SHORTS_MAX_USD_PER_SHORT: '0.50', ...env },
@@ -142,7 +135,7 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
       sent.push(body);
       if (url.host === 'api.anthropic.com') return Response.json({ ...good, content: [{ type: 'text', text: JSON.stringify(draft) }] });
       if (!body.includes('"showsShot"')) return Response.json(saved('gemini-logos-pass'));
-      return Response.json({ ...gemini, steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(seen) }] }] });
+      return Response.json({ ...gemini, steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ ...seen, showsSubject: isDish.shift() ?? true }) }] }] });
     }) as typeof fetch,
   };
   const args = ['--format', 'quick', '--purpose', 'food', '--topic', 'Ramen'];
@@ -154,7 +147,7 @@ test('a short without a city gets from the topic to checked footage', async () =
   const { setup, args, sent, searched, read } = setUp();
   const id = await runShort(args, setup, threeStages);
   assert.equal(read<ScriptResult>(id, 'script').shotList.city, null);
-  assert.deepEqual(searched, ['Ramen', 'ramen bowl', 'noodle soup']);
+  assert.deepEqual(searched, ['Ramen', 'Ramen food', 'ramen bowl', 'noodle soup']);
   assert.ok(sent.every((body) => !body.includes('City:')));
 
   const result = read<FootageCheckResult>(id, 'footage-check');
@@ -163,6 +156,17 @@ test('a short without a city gets from the topic to checked footage', async () =
   assert.equal(result.checks.length, 2);
   assert.equal(result.cityLabel?.text, null);
   assert.notEqual(result.questions, QUESTIONS);
+});
+
+test('a clip of another dish is rejected, and the next one is tried', async () => {
+  const { setup, args, sent, read } = setUp({}, undefined, [false]);
+  const id = await runShort([...args, '--setting', 'cafe'], setup, threeStages);
+  const { checks, shots } = read<FootageCheckResult>(id, 'footage-check');
+  assert.deepEqual(checks[0].problems, ['is not clearly the dish in the topic']);
+  assert.ok(!shots.some(({ clip }) => `pixabay-${clip.credit.id}` === checks[0].clip));
+  // Gemini and Claude are told the topic, and only Claude the setting.
+  assert.match(sent[0], /Setting: cafe/);
+  assert.ok(sent[1].includes('Topic: \\"Ramen') && !sent[1].includes('Setting'));
 });
 
 test("a purpose's own banned words send the script back", async () => {
@@ -222,7 +226,7 @@ test('a place or a city that slips into a short without a city holds it back', a
   const named = { ...footage, shots: [{ ...first, placeId: 'esb' }, second] };
   assert.match(placesCheck(shotList, named, new Set()).problems.join(), /not in our places/);
   const words = { ...footage, shots: [{ ...first, screenText: 'A healthy bowl in Shibuya' }, second] };
-  const problems = factsCheck(shotList, words, places, food.claims).problems.join();
+  const problems = factsCheck(shotList, words, places, food).problems.join();
   assert.match(problems, /healthy/);
   assert.match(problems, /Shibuya/);
 });

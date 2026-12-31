@@ -1,4 +1,4 @@
-// Stage 8 in PRD section 11: draws the shots, their words and the end card with Remotion, then adds
+// Stage 8 in PRD section 11: draws the shots and their words with Remotion, then adds
 // the music with FFmpeg at the loudness people expect from a video app.
 
 import { copyFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
@@ -11,7 +11,9 @@ import { loudnessOf, runFfmpeg, runFfprobe, videoFacts, type RunFfmpeg } from '.
 import { readJson } from '../lib/files.ts';
 import { MUSIC_FOLDER, trackFor, type Track } from '../lib/music.ts';
 import { drawVideo } from '../lib/remotion.ts';
+import { styleNameOf } from '../lib/styles.ts';
 import { clipKey } from '../lib/used-clips.ts';
+import type { Overlay } from '../schema.ts';
 import type { ClipCredit } from '../sources/source.ts';
 import { FONTS, type VideoProps } from '../template/layout.ts';
 import type { CutResult } from './cut.ts';
@@ -26,6 +28,8 @@ export type RenderResult = {
   loudness: number;
   /** What is really in this video, so the final check notices when the other records change later. */
   shown: { clip: string; text: string | null }[];
+  /** The words of the whole video as drawn. Missing for captions. */
+  overlay?: Overlay;
   /** The city's name as drawn on the first shot. Missing in older shorts, which have none. */
   cityLabel?: string | null;
   /** What the app shows, with each clip's ID and license for our own records. */
@@ -45,8 +49,11 @@ export const renderStage: Stage = {
     if (cut.shots.some(({ clip }, i) => clip !== clipKey(shots[i].clip))) {
       throw new ShortsError('The cut was made from other clips. Delete cut.json from the folder of this short, and resume it.');
     }
+    const frames = cut.shots.reduce((sum, shot) => sum + shot.frames, 0);
+    // From the shots, because a cut made when videos had an end card says two seconds more.
+    const seconds = frames / video.fps;
     const musicFolder = context.musicFolder ?? MUSIC_FOLDER;
-    const { mood } = readJson<ScriptResult>(join(folder, 'script.json'));
+    const { mood, shotList } = readJson<ScriptResult>(join(folder, 'script.json'));
     const track = trackFor(request.id, mood ?? null, { workFolder: context.workFolder, musicFolder });
 
     // Remotion only sees files in one folder, so everything it needs is copied there.
@@ -57,8 +64,9 @@ export const renderStage: Stage = {
     for (const font of Object.values(FONTS)) copyFileSync(join(FONT_FOLDER, font), join(served, font));
     const props: VideoProps = {
       shots: cut.shots.map(({ frames }, i) => ({ file: `shot-${i + 1}.mp4`, frames, text: shots[i].screenText })),
-      endCardFrames: cut.endCardFrames,
       cityLabel: cityLabel?.text ?? null,
+      style: styleNameOf(request),
+      ...(shotList?.overlay ? { overlay: shotList.overlay } : {}),
     };
     cut.shots.forEach(({ file }, i) => copyFileSync(join(folder, file), join(served, props.shots[i].file)));
 
@@ -69,7 +77,7 @@ export const renderStage: Stage = {
     log(`Music, ${track.mood}: ${track.title} by ${track.artist}, ${track.url}`);
     const sound = join(build, 'music.wav');
     try {
-      await prepareMusic(run, join(musicFolder, track.file), cut.totalSeconds, sound);
+      await prepareMusic(run, join(musicFolder, track.file), seconds, sound);
     } catch (error) {
       if (!(error instanceof ClipUnavailable)) throw error;
       throw new ShortsError(`The music file ${track.file} can't be played. Download it again from ${track.url}.`);
@@ -80,7 +88,6 @@ export const renderStage: Stage = {
       ...['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', unfinished],
     ]);
 
-    const frames = cut.shots.reduce((sum, shot) => sum + shot.frames, cut.endCardFrames);
     const facts = await videoFacts(probe, unfinished);
     if (facts.frames !== frames || facts.width !== video.width || facts.height !== video.height || !facts.hasSound) {
       throw new ShortsError(`The video came out wrong: ${facts.width} × ${facts.height}, ${facts.frames} of ${frames} frames, ${facts.hasSound ? 'with' : 'no'} sound.`);
@@ -88,13 +95,14 @@ export const renderStage: Stage = {
     const { loudness } = await loudnessOf(run, unfinished);
     const file = `${request.id}.mp4`;
     renameSync(unfinished, join(folder, file));
-    log(`Video: ${join(folder, file)}, ${cut.totalSeconds} s, ${loudness} LUFS`);
+    log(`Video: ${join(folder, file)}, ${seconds} s, ${loudness} LUFS`);
     return {
       file,
       frames,
       loudness,
       shown: cut.shots.map(({ clip }, i) => ({ clip, text: shots[i].screenText })),
       cityLabel: props.cityLabel,
+      ...(props.overlay ? { overlay: props.overlay } : {}),
       credits: {
         footage: shots.map(({ clip }) => ({ ...clip.credit, license: clip.license })),
         music: `${track.title} by ${track.artist}`,

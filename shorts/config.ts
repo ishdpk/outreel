@@ -44,6 +44,9 @@ export const quickClip = {
   maxQueryLength: 100,
 } as const;
 
+/** The most characters each kind of words can have in the styles that aren't captions. A longer chat would run off its part of the screen. */
+export const words = { headline: 56, label: 26, closer: 40, message: 42, minMessages: 4, maxMessages: 6, wholeChat: 140 } as const;
+
 /** The clips Claude is shown before it writes. */
 export const clipList = {
   maxClips: 25,
@@ -60,9 +63,8 @@ export const MAX_PLACES = 15;
 /** The finished video (PRD section 11, Formats). */
 export const video = { width: 1080, height: 1920, fps: 30, minSeconds: 8, maxSeconds: 15 } as const;
 
-/** How long each shot lasts, by how many the script has, and the end card after them. Two shots left from three keep their length. */
-export const shotSeconds: Record<number, number> = { 1: 7, 2: 4, 3: 3.5 };
-export const endCardSeconds = 2;
+/** How long each shot lasts, by how many the script has. Any two of three still make a whole video, so one can be left out. */
+export const shotSeconds: Record<number, number> = { 1: 8, 2: 4, 3: 4 };
 
 export const music = {
   /** About what video apps play at, in LUFS. */

@@ -94,7 +94,7 @@ test('a clip is left out for any one reason alone', async () => {
     // Our Gemini key is on the free plan, where Google may train on the frames.
     { noAiTraining: true },
     { type: 'animation' },
-    { duration: 7 },
+    { duration: 8 },
     { videos: { large: { url: 'https://cdn.pixabay.com/x.mp4', width: 1080, height: 1920, size: 300_000_000 } } },
     { videos: { large: { ...small, url: '', width: 2160, height: 3840 }, small } },
     { heading: 'Beach', tags: 'sea, waves', description: 'Waves on a beach' },

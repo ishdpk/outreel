@@ -4,6 +4,8 @@
 
 import { z } from 'zod';
 
+import { STYLES } from './lib/styles.ts';
+
 const Segment = z.object({
   /** Null when the format has no narration. */
   voice: z.string().nullable(),
@@ -21,6 +23,17 @@ const Segment = z.object({
   clips: z.array(z.string()).optional(),
 });
 
+/** Words that belong to the whole video. What each style uses is in stages/script.ts. */
+const Overlay = z.object({
+  /** On screen from start to end. */
+  headline: z.string().nullable(),
+  /** Comes at the end of the last shot. */
+  closer: z.string().nullable(),
+  /** A chat, in order. "me" is the person holding the phone. */
+  messages: z.array(z.object({ from: z.enum(['me', 'them']), text: z.string() })),
+});
+export type Overlay = z.infer<typeof Overlay>;
+
 export const ShotList = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -28,6 +41,10 @@ export const ShotList = z
     /** Null for a purpose without a city. */
     city: z.string().nullable(),
     title: z.string(),
+    /** Missing in older shorts, which have captions. */
+    style: z.enum(STYLES).optional(),
+    /** Missing for captions, whose words are all in the shots. */
+    overlay: Overlay.optional(),
     segments: z.array(Segment).min(1).max(12),
   })
   .refine((shotList) => shotList.format === 'quick' || shotList.segments.every((segment) => segment.voice), {

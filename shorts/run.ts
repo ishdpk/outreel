@@ -6,6 +6,7 @@
 //   npm run shorts -- --format quick --topic "…" --city "<city>" --mood upbeat
 //   npm run shorts -- --format quick --purpose travel --topic "…" --city "<city>"
 //   npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
+//   npm run shorts -- --format quick --purpose food --topic "pizza" --style group-chat
 //   npm run shorts -- --resume <short-id>
 
 import { mkdirSync, rmSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { fileExists, readJson, saveJson } from './lib/files.ts';
 import { MOODS } from './lib/music.ts';
 import { readCap, readGeminiPlan } from './lib/settings.ts';
 import { Spending } from './lib/spending.ts';
+import { styleFor, styleNameOf, STYLES } from './lib/styles.ts';
 import { clipKey, markUsed } from './lib/used-clips.ts';
 import { CHOICE_OPTIONS, purposeOf, PURPOSES, type ChoiceOption, type Purpose } from './purposes/purpose.ts';
 import { cutStage } from './stages/cut.ts';
@@ -43,7 +45,7 @@ export async function runShort(args: string[], setup: Setup, allStages: Stage[] 
   const request = readRequest(args, setup);
   const folder = join(setup.workFolder, request.id);
   const spending = new Spending(join(folder, 'spend.json'), cap);
-  setup.log(`Short: ${request.id}`);
+  setup.log(`Short: ${request.id}, ${styleNameOf(request)}`);
 
   // An old pass must not outlive a run that drops the topic or stops before the final check.
   for (const { name, runsAgain } of allStages) if (runsAgain) rmSync(join(folder, `${name}.json`), { force: true });
@@ -80,7 +82,7 @@ function readRequest(args: string[], setup: Setup): ShortRequest {
   const { workFolder } = setup;
   const options = readOptions(args);
   if (options.resume !== undefined) {
-    for (const name of ['mood', 'purpose', ...CHOICE_OPTIONS] as const) {
+    for (const name of ['mood', 'purpose', 'style', ...CHOICE_OPTIONS] as const) {
       if (options[name] !== undefined) throw new ShortsError(`--${name} only works when you start a short, not with --resume.`);
     }
     const file = join(workFolder, options.resume, 'request.json');
@@ -94,7 +96,7 @@ function readRequest(args: string[], setup: Setup): ShortRequest {
 }
 
 /** What a person can ask for. The names are those of the options on the command line. */
-export type Wanted = { format?: string; purpose?: string; topic?: string; city?: string; area?: string; mood?: string } & Partial<Record<ChoiceOption, string>>;
+export type Wanted = { format?: string; purpose?: string; topic?: string; city?: string; area?: string; mood?: string; style?: string } & Partial<Record<ChoiceOption, string>>;
 
 /** Checks what someone asks for and saves it as a new short. Nothing here is paid for. */
 export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<Setup, 'workFolder' | 'now' | 'purposes'>): ShortRequest {
@@ -114,9 +116,13 @@ export function newRequest(options: Wanted, { workFolder, now, purposes }: Pick<
   const mood = MOODS.find((one) => one === options.mood?.trim().toLowerCase()) ?? null;
   if (options.mood !== undefined && !mood) throw new ShortsError(`--mood has to be one of: ${MOODS.join(', ')}.`);
 
+  const style = STYLES.find((one) => one === options.style?.trim().toLowerCase());
+  if (options.style !== undefined && !style) throw new ShortsError(`--style has to be one of: ${STYLES.join(', ')}.`);
+
   const choice = readChoice(options, purpose);
+  const id = newId(topic, workFolder, now);
   const request: ShortRequest = {
-    id: newId(topic, workFolder, now), format: 'quick', purpose: name, topic, city: hasCity ? city! : null, areaId: options.area ?? null, mood, choice,
+    id, format: 'quick', style: style ?? styleFor(id), purpose: name, topic, city: hasCity ? city! : null, areaId: options.area ?? null, mood, choice,
   };
   mkdirSync(join(workFolder, request.id), { recursive: true });
   saveJson(join(workFolder, request.id, 'request.json'), request);
@@ -148,6 +154,7 @@ function readOptions(args: string[]) {
         area: { type: 'string' },
         mood: { type: 'string' },
         setting: { type: 'string' },
+        style: { type: 'string' },
         resume: { type: 'string' },
       },
     }).values;

@@ -7,11 +7,18 @@ export const food: Purpose = {
   hasCity: false,
   script: {
     kind: 'food',
-    audience: 'They are for people who love to eat and to look at food. The feeling is a seat right at the counter: warm, close, about texture, steam and sound.',
+    audience: 'They are for people who love to eat and to look at food. The feeling is a friend sending you a clip because they know you will want it too.',
     reader: 'someone who is getting hungry',
     mustShowExample: 'a bowl of noodle soup on a table',
     leaveOut: 'toppings, side dishes, steam, cutlery, hands and the time of day',
-    tone: `Keep it warm and plain, something a person would really say at the table. Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from. In one video, start each line with a different word. Avoid stock phrases such as "foodie", "mouthwatering", "to die for", "flavor explosion" and "treat yourself". The examples show the tone; never reuse them. Good: "Wait for the cheese to stretch", "Broth first, then the noodles", "That crackle when the knife goes in". Too much: "Surrender to a symphony of flavor".`,
+    about: `Write about how people really eat: just one bite, sharing that isn't sharing, being full until dessert shows up. Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from.`,
+    examples: {
+      'group-chat': ["them: u hungry / me: no / them: I'm getting pizza / me: omw", "me: just getting coffee / them: ok / them: that was an hour ago / me: they had cake / them: bring me some or don't come home"],
+      'this-or-that': ["Crust or cheese? / Crust / Cheese / You only get one", "Corner piece or middle? / Corner / Middle / Wrong answer btw"],
+      'top-3': ["Pizza slices, ranked / First slice / Last slice / Cold, next morning", "Reasons to order dessert / You're sad / You're happy / It's a weekday"],
+      'one-line': ["me after saying I wasn't hungry", "how I look at the waiter coming with someone else's food"],
+      captions: ["Me: I'm not even hungry / Okay but look at that crust", "You said we'd share / That was before the cheese", "The noise that crust makes / Yeah, dinner's sorted"],
+    },
     music: [
       'Calm suits coffee, tea, baking and slow cooking. Dreamy suits desserts and dinner by candlelight. Upbeat suits street food, grills, snacks and busy kitchens. Epic suits flames, big feasts and slow motion.',
       'Where two fit, the feel of the shots decides.',

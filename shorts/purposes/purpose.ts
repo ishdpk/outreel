@@ -2,6 +2,7 @@
 // the rest: its words for Claude and Gemini, whether it is about a city, and what else can be asked for.
 
 import { ShortsError } from '../lib/errors.ts';
+import type { StyleName } from '../lib/styles.ts';
 import { food } from './food.ts';
 import { travel } from './travel.ts';
 
@@ -38,8 +39,10 @@ export type Purpose = {
     mustShowExample: string;
     /** What not to ask of a clip unless its own text says it has it. */
     leaveOut: string;
-    /** The tone of the words on screen, with good and bad examples. */
-    tone: string;
+    /** What the words on screen are about. How they sound is the same for every purpose. */
+    about: string;
+    /** For each style, a few whole videos: the lines of one are split by " / ". Claude is told never to reuse them. */
+    examples: Record<StyleName, string[]>;
     /** Which moods suit which scenes, one line each. */
     music: string[];
   };

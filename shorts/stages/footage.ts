@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { footage, shotSeconds } from '../config.ts';
+import { footage } from '../config.ts';
 import { canUse } from '../lib/clip-list.ts';
 import { downloadVideo } from '../lib/download.ts';
 import { ClipUnavailable, ShortsError } from '../lib/errors.ts';
@@ -13,6 +13,7 @@ import { isElsewhere } from '../lib/other-place.ts';
 import { namesIt, namesPlace, wordsOf } from '../lib/places.ts';
 import { Tries } from '../lib/retry.ts';
 import { readGeminiPlan } from '../lib/settings.ts';
+import { styleOf } from '../lib/styles.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
 import { searchPixabay } from '../sources/pixabay.ts';
@@ -35,7 +36,7 @@ export const footageStage: Stage = {
     const search = { env: context.env, fetch, now, cacheFolder: join(workFolder, 'searches') };
     const find = (query: string) => tries.call(() => searchPixabay(query, search));
 
-    const seconds = shotSeconds[shotList.segments.length];
+    const seconds = styleOf(request).seconds[shotList.segments.length];
     const used = recentlyUsed(join(workFolder, 'used-clips.json'), request, now);
     const elsewhere = new Set<string>();
     const isRight = (clip: FoundClip) => {

@@ -32,7 +32,7 @@ async function draw(text: string | null, cityLabel: string | null) {
   await runFfmpeg([...colors.slice(12), '-filter_complex', '[0:v]null[v]', ...encode, join(folder, 'shot-2.mp4')]);
   const file = join(root, 'drawn.mp4');
   const shots = [{ file: 'shot-1.mp4', frames: 2 * FRAMES, text }, { file: 'shot-2.mp4', frames: FRAMES, text: null }];
-  await drawVideo({ props: { shots, endCardFrames: 1, cityLabel }, folder, bundleFolder: join(root, 'bundle'), file });
+  await drawVideo({ props: { shots, cityLabel }, folder, bundleFolder: join(root, 'bundle'), file });
   const measure = async (value: 'YMAX' | 'YMIN', part: 'black' | 'white' | 'empty', x: number, y: number, right: number, bottom: number) => {
     const frame = FRAMES * (['black', 'white', 'empty'].indexOf(part) + 1) - 1;
     const filter = `select='eq(n,${frame})',crop=${right - x}:${bottom - y}:${x}:${y},signalstats,metadata=print`;

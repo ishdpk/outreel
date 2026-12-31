@@ -20,7 +20,7 @@ const ID = 'tower-20261228';
 const LOUDNESS = { input_i: '-20.50', input_tp: '-3.00', input_lra: '4.00', input_thresh: '-30.60', target_offset: '0.20' };
 
 /** A short that is cut, with stand-ins for Remotion, FFmpeg and FFprobe. */
-function setUp({ frames = '165', sound = true, withMusic = true, badMusic = false, loudness = LOUDNESS as object, texts = ['Stay a while', null] as (string | null)[], cityLabel = undefined as { text: string | null } | undefined } = {}) {
+function setUp({ frames = '105', sound = true, withMusic = true, badMusic = false, loudness = LOUDNESS as object, texts = ['Stay a while', null] as (string | null)[], cityLabel = undefined as { text: string | null } | undefined } = {}) {
   const workFolder = mkdtempSync(join(tmpdir(), 'shorts-'));
   const folder = join(workFolder, ID);
   const musicFolder = join(workFolder, 'music');
@@ -33,7 +33,7 @@ function setUp({ frames = '165', sound = true, withMusic = true, badMusic = fals
   saveJson(join(folder, 'footage-check.json'), { shots: texts.map((screenText, i) => ({ screenText, clip: clip(String(i)) })), checks: [], cityLabel });
   const shots = ['build/seg-01.mp4', 'build/seg-02.mp4'];
   for (const file of shots) writeFileSync(join(folder, file), file);
-  saveJson(join(folder, 'cut.json'), { shots: shots.map((file, i) => ({ clip: `pixabay-${i}`, file, frames: 50 + i * 5 })), endCardFrames: 60, totalSeconds: 5.5 });
+  saveJson(join(folder, 'cut.json'), { shots: shots.map((file, i) => ({ clip: `pixabay-${i}`, file, frames: 50 + i * 5 })), totalSeconds: 3.5 });
 
   const drawn: { props: object; files: string[] }[] = [];
   const setup = {
@@ -77,12 +77,12 @@ test('the template gets each shot with its words, and every file it needs', asyn
       { file: 'shot-1.mp4', frames: 50, text: 'Stay a while' },
       { file: 'shot-2.mp4', frames: 55, text: null },
     ],
-    endCardFrames: 60,
     cityLabel: null,
+    style: 'captions',
   });
-  assert.deepEqual(drawn[0].files, ['newsreader-italic.ttf', 'newsreader.ttf', 'shot-1.mp4', 'shot-2.mp4']);
+  assert.deepEqual(drawn[0].files, ['shot-1.mp4', 'shot-2.mp4', 'tiktok-sans.ttf']);
   assert.ok(existsSync(join(folder, `${ID}.mp4`)));
-  assert.equal(result().frames, 165);
+  assert.equal(result().frames, 105);
 });
 
 test('the saved city label is drawn, and what was drawn is on record', async () => {
@@ -111,7 +111,7 @@ test('a missing track, a wrong length and lost sound each stop the render', asyn
   for (const [options, message] of [
     [{ withMusic: false }, /missing from shorts\/music\/. Download it from https:\/\/pixabay.com/],
     [{ badMusic: true }, /music file .* can't be played/],
-    [{ frames: '164' }, /164 of 165 frames/],
+    [{ frames: '104' }, /104 of 105 frames/],
     [{ sound: false }, /no sound/],
     [{ loudness: { ...LOUDNESS, input_i: '-inf' } }, /The music is silent/],
   ] as const) {

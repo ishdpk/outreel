@@ -1,4 +1,4 @@
-// Travel must stay as it was, and a purpose without a city must get through every stage. Food is
+// Travel only changes on purpose, and a purpose without a city must get through every stage. Food is
 // the example here, and what only food does is in food.test.ts.
 
 import assert from 'node:assert/strict';
@@ -22,21 +22,25 @@ import { checkRules, checkRulesFor } from '../prompts/footage-check.ts';
 import { scriptRules, scriptRulesFor } from '../prompts/script.ts';
 import { newRequest, runShort } from '../run.ts';
 import type { FoundClip } from '../sources/source.ts';
-import { cityLabelCheck, factsCheck, finalCheckStage, placesCheck, type FinalCheckResult } from '../stages/final-check.ts';
+import { cityLabelCheck, factsCheck, finalCheckStage, placesCheck, recordsCheck, type FinalCheckResult } from '../stages/final-check.ts';
 import { footageCheckStage, QUESTIONS, type FootageCheckResult } from '../stages/footage-check.ts';
 import { footageStage } from '../stages/footage.ts';
 import type { RenderResult } from '../stages/render.ts';
-import { scriptStage, type ScriptResult } from '../stages/script.ts';
+import { ShotList } from '../schema.ts';
+import { STYLES } from '../lib/styles.ts';
+import { quickClipProblems, scriptStage, wordsOn, type ScriptResult } from '../stages/script.ts';
 import type { ShortRequest } from '../stages/stage.ts';
 import { food } from './food.ts';
+import { purposes } from './purpose.ts';
+import { wordingProblems } from '../lib/wording.ts';
 
 const NOW = new Date(2026, 11, 28, 12);
 const saved = <T>(name: string) => readJson<T>(join(import.meta.dirname, `../fixtures/${name}.json`));
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
-test("travel's instructions are the ones from before there were purposes", () => {
-  // Update these on purpose only. A new QUESTIONS holds back every travel short that is already made.
-  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['08448d420f32', '04d969d0b929', 'd073a55daf1f']);
+test("travel's instructions only change on purpose", () => {
+  // A new QUESTIONS holds back every travel short that is already made.
+  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['3c1d2bbbdf00', '04d969d0b929', 'd073a55daf1f']);
 });
 
 test('without a city, nobody is asked about one', () => {
@@ -97,7 +101,7 @@ test('without a city, used clips are counted for each purpose', () => {
 });
 
 /** A food short with stand-ins for every service, and Claude's words for its first shot. */
-function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first spoonful', isDish = [true]) {
+function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first spoonful', isDish = [true], styled: object | null = null) {
   const workFolder = mkdtempSync(join(tmpdir(), 'shorts-'));
   const musicFolder = join(workFolder, 'music');
   mkdirSync(musicFolder);
@@ -133,12 +137,12 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
       if (url.host === 'cdn.example.com') return new Response('a video', { headers: { 'content-type': 'video/mp4' } });
       const body = String(init!.body);
       sent.push(body);
-      if (url.host === 'api.anthropic.com') return Response.json({ ...good, content: [{ type: 'text', text: JSON.stringify(draft) }] });
+      if (url.host === 'api.anthropic.com') return Response.json({ ...good, content: [{ type: 'text', text: JSON.stringify(styled ?? draft) }] });
       if (!body.includes('"showsShot"')) return Response.json(saved('gemini-logos-pass'));
       return Response.json({ ...gemini, steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ ...seen, showsSubject: isDish.shift() ?? true }) }] }] });
     }) as typeof fetch,
   };
-  const args = ['--format', 'quick', '--purpose', 'food', '--topic', 'Ramen'];
+  const args = ['--format', 'quick', '--style', 'captions', '--purpose', 'food', '--topic', 'Ramen'];
   return { setup, args, sent, searched, lines, read: <T>(id: string, name: string) => readJson<T>(join(workFolder, id, `${name}.json`)) };
 }
 const threeStages = [scriptStage, footageStage, footageCheckStage];
@@ -169,6 +173,44 @@ test('a clip of another dish is rejected, and the next one is tried', async () =
   assert.ok(sent[1].includes('Topic: \\"Ramen') && !sent[1].includes('Setting'));
 });
 
+/** Claude's answer for a style with a shot for each label, or without words of its own. */
+const styledAs = (own: object, labels: (string | null)[]) => ({
+  title: 'Ramen', mood: 'upbeat', namesUsed: [], ...own,
+  segments: labels.map((label, i) => ({ query: 'ramen bowl', backupQuery: 'noodle soup', mustShow: 'A bowl of ramen', clips: [i + 1], ...(label === null ? {} : { label }) })),
+});
+const withStyle = (args: string[], style: string) => args.map((arg) => (arg === 'captions' ? style : arg));
+
+test('a group chat gets from the topic to a drawn video with its words on record', async () => {
+  const messages = ['u hungry', 'no', "I'm getting ramen", 'omw'].map((text, i) => ({ from: i % 2 ? 'me' : 'them', text }));
+  const { setup, args, sent, read } = setUp({}, undefined, undefined, styledAs({ messages }, [null, null]));
+  const id = await runShort(withStyle(args, 'group-chat'), setup, threeStages);
+  assert.match(sent[0], /The style: a group chat/);
+  assert.ok(!sent[0].includes('Places you can name'));
+  const { shotList } = read<ScriptResult>(id, 'script');
+  assert.deepEqual(shotList.overlay?.messages, messages);
+  assert.deepEqual(read<FootageCheckResult>(id, 'footage-check').shots.map(({ seconds, screenText }) => [seconds, screenText]), [[5, null], [5, null]]);
+
+  const { footage, render } = await finished();
+  const cut = { shots: footage.shots.map(({ clip }) => ({ clip: `pixabay-${clip.credit.id}`, file: '', frames: 1 })), totalSeconds: 8 };
+  const { overlay } = shotList;
+  assert.deepEqual(recordsCheck(footage, cut, { ...render, overlay }, overlay).problems, []);
+  assert.match(recordsCheck(footage, cut, { ...render, overlay: { ...overlay!, messages: messages.slice(1) as [] } }, overlay).problems.join(), /other words than the script/);
+  assert.match(recordsCheck(footage, cut, render, overlay).problems.join(), /other words than the script/);
+});
+
+test('a style that needs every shot drops the topic when one has no clip', async () => {
+  const styled = styledAs({ headline: 'Broth or noodles?', closer: 'You only get one' }, ['Broth', 'Noodles']);
+  const { setup, args } = setUp({}, undefined, [true, false, false, false], styled);
+  await assert.rejects(runShort(withStyle(args, 'this-or-that'), setup, threeStages), /this style needs every shot/);
+});
+
+test('a style has to be one we have, and one is chosen if it is left out', () => {
+  const setup = { workFolder: mkdtempSync(join(tmpdir(), 'shorts-')), now: NOW };
+  assert.throws(() => newRequest({ format: 'quick', purpose: 'food', topic: 'Ramen', style: 'poem' }, setup), /--style has to be one of: group-chat/);
+  assert.equal(newRequest({ format: 'quick', purpose: 'food', topic: 'Ramen', style: 'Top-3' }, setup).style, 'top-3');
+  assert.ok(STYLES.includes(newRequest({ format: 'quick', purpose: 'food', topic: 'Ramen' }, setup).style!));
+});
+
 test("a purpose's own banned words send the script back", async () => {
   const { setup, args } = setUp({}, 'A healthy bowl');
   await assert.rejects(runShort(args, setup, [scriptStage]), /"healthy" in screenText reads as a fact/);
@@ -193,7 +235,7 @@ async function finished() {
   const { shotList, places } = run.read<ScriptResult>(id, 'script');
   const track = readTracks().find(({ mood }) => mood === 'upbeat')!;
   const render: RenderResult = {
-    file: `${id}.mp4`, frames: 300, loudness: -14, cityLabel: null, track,
+    file: `${id}.mp4`, frames: 240, loudness: -14, cityLabel: null, track,
     shown: footage.shots.map(({ clip, screenText }) => ({ clip: `pixabay-${clip.credit.id}`, text: screenText })),
     credits: { footage: footage.shots.map(({ clip }) => ({ ...clip.credit, license: clip.license })), music: `${track.title} by ${track.artist}`, hasAiVoice: false },
   };
@@ -205,14 +247,14 @@ test('the final check of a short without a city runs all its checks, and none ab
   const folder = join(setup.workFolder, id);
   mkdirSync(join(folder, 'build'), { recursive: true });
   const shots = footage.shots.map(({ clip, seconds }, i) => ({ clip: `pixabay-${clip.credit.id}`, file: `build/seg-0${i + 1}.mp4`, frames: seconds * 30 }));
-  saveJson(join(folder, 'cut.json'), { shots, endCardFrames: 60, totalSeconds: 10 });
+  saveJson(join(folder, 'cut.json'), { shots, totalSeconds: 8 });
   saveJson(join(folder, 'render.json'), render);
   for (const file of [render.file, ...shots.map((shot) => shot.file)]) writeFileSync(join(folder, file), 'a video');
   // The stand-in FFmpeg measures nothing, so the checks of the picture and sound fail. The records are real.
   const quiet = { ...setup, runFfmpeg: async () => '', runFfprobe: async () => '{"streams":[]}' };
   await assert.rejects(runShort(['--resume', id], quiet, [finalCheckStage]), /held back/);
   const { checks } = readJson<FinalCheckResult>(join(folder, 'held-back.json'));
-  assert.equal(checks.length, 17);
+  assert.equal(checks.length, 16);
   const about = ['Records match the video', 'Footage was checked', 'Named places', 'City label', 'No facts stated', 'Licenses', 'Music fits the mood'];
   for (const name of about) assert.deepEqual(checks.find((check) => check.name === name)?.problems, [], name);
 });
@@ -239,4 +281,34 @@ test('an older short without a purpose is still travel', async () => {
   // It looks for the city's places, and the clips it finds say they are of Japan.
   await assert.rejects(runShort(['--resume', 'old'], { ...setup, placesFolder: samplePlaces(setup.workFolder) }, [scriptStage]), /not enough footage of "Ramen" in New York/);
   await assert.rejects(runShort(['--resume', 'old', '--purpose', 'food'], setup, []), /only works when you start/);
+});
+
+test('every example in the prompt is a video that our own checks accept', () => {
+  for (const purpose of Object.values(purposes)) {
+    for (const style of STYLES) {
+      assert.ok(purpose.script.examples[style].length >= 2, `${purpose.name} ${style}`);
+      for (const example of purpose.script.examples[style]) {
+        const parts = example.split(' / ');
+        const isLine = style === 'one-line' || style === 'group-chat';
+        const labels = style === 'captions' ? parts : isLine ? Array<null>(3).fill(null) : parts.slice(1, style === 'top-3' ? 4 : 3);
+        const overlay = {
+          headline: style === 'group-chat' ? null : parts[0],
+          closer: style === 'this-or-that' ? parts[3] : null,
+          messages: style === 'group-chat' ? parts.map((part) => ({ from: part.split(': ')[0] as 'me' | 'them', text: part.slice(part.indexOf(': ') + 2) })) : [],
+        };
+        const segments = labels.map((screenText) => ({ voice: null, screenText, query: 'x', backupQuery: 'x', mustShow: 'x', placeId: null, sourceUrl: null }));
+        const list = ShotList.parse({ id: 'x', format: 'quick', city: null, title: 'x', style, segments, ...(style === 'captions' ? {} : { overlay }) });
+        assert.deepEqual(quickClipProblems(list, [], purpose), [], example);
+        assert.deepEqual(wordingProblems(wordsOn(list), style === 'captions'), [], example);
+      }
+    }
+  }
+});
+
+test('each style has its own instructions, and every purpose has them all', () => {
+  for (const purpose of Object.values(purposes)) {
+    const all = STYLES.map((style) => scriptRulesFor(purpose, style));
+    assert.equal(new Set(all).size, STYLES.length);
+    for (const rules of all.slice(0, -1)) for (const word of ['placeId', 'screenText', 'undefined']) assert.ok(!rules.includes(word), word);
+  }
 });

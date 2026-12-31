@@ -42,10 +42,11 @@ function asSearches(all: string[]): string[] {
 
 /**
  * The clips Claude can write for: first those of the city that fit the topic, then others of the
- * city, then those that fit the topic and name no place. `sights` are the city's landmarks.
+ * city, then those that fit the topic and name no place. `sights` are the city's landmarks, and
+ * `seconds` how long the shots of its style last.
  */
-export function listClips(found: FoundClip[], topic: string, home: Home, sights: string[], used: Set<string>, plan: GeminiPlan = 'free'): FoundClip[] {
-  const shortest = Math.min(...Object.values(shotSeconds));
+export function listClips(found: FoundClip[], topic: string, home: Home, sights: string[], used: Set<string>, plan: GeminiPlan = 'free', seconds: Record<number, number> = shotSeconds): FoundClip[] {
+  const shortest = Math.min(...Object.values(seconds));
   const usable = [...new Map(found.map((clip) => [clipKey(clip), clip])).values()].filter(
     (clip) => canUse(clip, shortest, used, plan) && !isElsewhere(clip.about, home),
   );
@@ -63,8 +64,8 @@ type TopicRules = NonNullable<Purpose['topic']>;
  * The clips Claude can write for when there is no city, wherever they were filmed. Those with more of
  * the topic's words come first, and then those that fit what the person added to it.
  */
-export function listTopicClips(found: FoundClip[], topic: string, { vague }: TopicRules, choice: string[], used: Set<string>, plan: GeminiPlan): FoundClip[] {
-  const shortest = Math.min(...Object.values(shotSeconds));
+export function listTopicClips(found: FoundClip[], topic: string, { vague }: TopicRules, choice: string[], used: Set<string>, plan: GeminiPlan, seconds: Record<number, number> = shotSeconds): FoundClip[] {
+  const shortest = Math.min(...Object.values(seconds));
   const empty = new Set([...VAGUE, ...wordsIn(vague.join(' '))]);
   const wanted = wordsIn(topic).filter((word) => !empty.has(word));
   const ranked = [...new Map(found.map((clip) => [clipKey(clip), clip])).values()]

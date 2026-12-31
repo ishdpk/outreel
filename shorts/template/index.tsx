@@ -6,7 +6,7 @@ import { video } from '../config.ts';
 import { COMPOSITION, type VideoProps } from './layout.ts';
 import { QuickClip } from './quick-clip.tsx';
 
-const nothing: VideoProps = { shots: [], endCardFrames: 1, cityLabel: null };
+const nothing: VideoProps = { shots: [], cityLabel: null };
 
 registerRoot(() => (
   <Composition
@@ -16,6 +16,6 @@ registerRoot(() => (
     height={video.height}
     fps={video.fps}
     defaultProps={nothing}
-    calculateMetadata={({ props }) => ({ durationInFrames: props.shots.reduce((sum, { frames }) => sum + frames, props.endCardFrames) })}
+    calculateMetadata={({ props }) => ({ durationInFrames: props.shots.reduce((sum, { frames }) => sum + frames, 0) })}
   />
 ));

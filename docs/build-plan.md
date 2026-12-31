@@ -9,8 +9,8 @@ Eleven steps, most of them one pull request each. Step 2 takes three: the ground
 | Step | What it delivers | Done when | Needed from Ishaan |
 | --- | --- | --- | --- |
 | 1. Ground rules | The PRD and this plan, a short README update and a `CLAUDE.md` in the repo. GitHub runs the tests on every pull request | A pull request shows a green check | — |
-| 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel's old tests pass unchanged, and one real short of each purpose passes the final check | Claude, Pixabay and paid Gemini keys |
-| 3. Our look | No end card, safe text area, new music list, and the Three picks type | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
+| 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel still finds and checks footage as before, and one real short of each purpose passes the final check | Claude, Pixabay and paid Gemini keys |
+| 3. Our look | Safe text area for captions, and a new music list. Three picks became the top 3 style in step 2 | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
 | 4. Worker and database | Tables, queue, storage, and a worker that runs the builder | A row added by hand becomes a stored video, and a worker stopped halfway carries on | A Supabase project |
 | 5. Site | Sign-in, form, progress, My shorts, download with credits | A new account makes a stock short of each purpose without the terminal | — |
 | 6. Online for invited people | Site and worker on Railway, limits, error alerts | Five invited people each make a short | Final name, domain, Railway account, five testers |
@@ -41,12 +41,12 @@ It can't be pointed at food or entertainment by changing the prompt alone. These
 | `lib/places.ts` | Stops if the city has no saved places | Needed for travel only. Food and entertainment name no venue |
 | `stages/final-check.ts` | Checks place names and the city label | Keeps every check. Without a city, those two make sure that no place is named and no city is shown |
 | `lib/used-clips.ts` | One list for everyone, by city, for 30 days | By purpose when there is no city. In step 4, one list for each customer, or popular topics run out of footage |
-| `template/` | “stræ” end card, words placed for Strae's app | No end card. A single shot grows from 7 to 8 seconds, so every video still reaches 8. Words stay clear of the TikTok and Reels buttons |
+| `template/` | Words placed for Strae's app. The “stræ” end card is gone since step 2, so a single shot now lasts 8 seconds | Words stay clear of the TikTok and Reels buttons |
 | `run.ts` | Reads typed commands, one short at a time | Checks a request object in `newRequest`, so the website can use the same rules |
 | `lib/gemini.ts` | Free plan, calls counted in a file | Paid plan with `GEMINI_PLAN=paid`. In step 4, calls counted in the database |
 | `music.json` | All 13 tracks are marked as registered with Content ID | Tracks that aren't, because customers will post these videos |
 
-Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel must behave exactly as it does now, so its existing tests have to pass unchanged.
+How the words should sound is in [writing-style.md](writing-style.md). Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel finds and checks footage exactly as before. Its words and its ending changed on December 30, 2026, because Ishaan asked for a more human voice and no end card.
 
 ## How it fits together
 

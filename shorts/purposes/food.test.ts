@@ -30,11 +30,6 @@ test('health, diet and origin claims are refused', () => {
   for (const text of ['Broth first, then the noodles', 'Wait for the cheese to stretch', 'That crackle when the knife goes in']) assert.equal(problems(text), '', text);
 });
 
-test("the prompt's own good examples pass the check", () => {
-  const good = /Good: (.*?)\. Too much/.exec(food.script.tone)![1];
-  for (const [, text] of good.matchAll(/"(.*?)"/g)) assert.equal(problems(text), '', text);
-});
-
 test('a dish is searched for as food, and in its setting', () => {
   const words = choiceWords({ choice: 'street-food' }, food);
   assert.deepEqual(topicSearches('tacos', food.topic!, words), ['tacos', 'tacos food', 'tacos street food']);

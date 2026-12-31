@@ -31,6 +31,7 @@ import { STYLES } from '../lib/styles.ts';
 import { quickClipProblems, scriptStage, wordsOn, type ScriptResult } from '../stages/script.ts';
 import type { ShortRequest } from '../stages/stage.ts';
 import { food } from './food.ts';
+import { travel } from './travel.ts';
 import { purposes } from './purpose.ts';
 import { wordingProblems } from '../lib/wording.ts';
 
@@ -54,10 +55,10 @@ test('without a city, nobody is asked about one', () => {
 });
 
 test('a request is checked before anything is made', () => {
-  const setup = { workFolder: mkdtempSync(join(tmpdir(), 'shorts-')), now: NOW };
-  const ask = (more: object) => newRequest({ format: 'quick', topic: 'Ramen', ...more }, setup);
+  const setup: Parameters<typeof newRequest>[1] = { workFolder: mkdtempSync(join(tmpdir(), 'shorts-')), now: NOW };
+  const ask = (more: object, from = setup) => newRequest({ format: 'quick', topic: 'Ramen', ...more }, from);
   assert.throws(() => ask({ purpose: 'sports' }), /has to be one of: travel, food, entertainment/);
-  assert.throws(() => ask({ purpose: 'entertainment' }), /can't make entertainment shorts yet. It can make: travel, food/);
+  assert.throws(() => ask({ purpose: 'entertainment' }, { ...setup, purposes: { travel, food } }), /can't make entertainment shorts yet. It can make: travel, food/);
   assert.throws(() => ask({}), /--city/);
   for (const more of [{ city: 'Tokyo' }, { area: 'sample' }]) assert.throws(() => ask({ purpose: 'food', ...more }), /food short has no city/);
   assert.throws(() => ask({ city: 'New York', setting: 'cafe' }), /travel short has no --setting/);

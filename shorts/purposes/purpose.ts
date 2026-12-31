@@ -3,6 +3,7 @@
 
 import { ShortsError } from '../lib/errors.ts';
 import type { StyleName } from '../lib/styles.ts';
+import { entertainment } from './entertainment.ts';
 import { food } from './food.ts';
 import { travel } from './travel.ts';
 
@@ -20,7 +21,7 @@ export type Choice = {
   /** What to search for with each value, and which words in a clip's text show that it fits. */
   values: Record<string, string[]>;
 };
-export const CHOICE_OPTIONS = ['setting'] as const;
+export const CHOICE_OPTIONS = ['setting', 'time'] as const;
 export type ChoiceOption = (typeof CHOICE_OPTIONS)[number];
 
 export type Purpose = {
@@ -54,17 +55,19 @@ export type Purpose = {
   names: RegExp | null;
   /** How clips of a topic are found when there is no city. Null with one. */
   topic: {
-    /** Added to the topic for a second search. */
-    search: string;
+    /** Added to the topic for a second search, if there is one. */
+    search: string | null;
     /** Words that say nothing about which clips fit. */
     vague: string[];
+    /** Words for the same thing. A clip with any of a group fits a topic with another, and one of them is searched for too. */
+    sameAs: string[][];
     choice: Choice;
   } | null;
 };
 export type Purposes = Partial<Record<PurposeName, Purpose>>;
 
 /** The ones that are built. */
-export const purposes: Purposes = { travel, food };
+export const purposes: Purposes = { travel, food, entertainment };
 
 /** What to search for with the choice a person made, best first. Empty if there is none. */
 export function choiceWords({ choice }: { choice?: string | null }, { topic }: Purpose): string[] {

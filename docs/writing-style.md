@@ -16,7 +16,7 @@ This holds for every style. The points about lines told in order are for caption
 | --- | --- | --- |
 | Travel | Sore feet, one more street, too many photos, a late dinner | “You said you'd be back by dinner”, then “Okay, one more bridge” |
 | Food | Just one bite, sharing that isn't sharing, dessert after being full | “Me: I'm not even hungry”, then “Okay but look at that crust” |
-| Entertainment, when it is built | Leaving late, losing your voice, one more game, the walk home | “You said you'd leave early”, then “That was before this song” |
+| Entertainment | Leaving late, losing your voice, one more game, the walk home | “You said you'd leave early”, then “That was before this song” |
 
 ## The styles
 

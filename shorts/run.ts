@@ -7,6 +7,7 @@
 //   npm run shorts -- --format quick --purpose travel --topic "…" --city "<city>"
 //   npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 //   npm run shorts -- --format quick --purpose food --topic "pizza" --style group-chat
+//   npm run shorts -- --format quick --purpose entertainment --topic "live music" --time night
 //   npm run shorts -- --resume <short-id>
 
 import { mkdirSync, rmSync } from 'node:fs';
@@ -154,6 +155,7 @@ function readOptions(args: string[]) {
         area: { type: 'string' },
         mood: { type: 'string' },
         setting: { type: 'string' },
+        time: { type: 'string' },
         style: { type: 'string' },
         resume: { type: 'string' },
       },

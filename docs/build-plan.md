@@ -4,12 +4,12 @@ How the website in [prd.md](prd.md) gets built, in order. Terms were checked on 
 
 ## Steps
 
-Eleven steps, most of them one pull request each. Step 2 takes three: the groundwork, food, then entertainment. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
+Eleven steps, most of them one pull request each. Step 2 takes four: the groundwork, food, the four styles, then entertainment. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
 
 | Step | What it delivers | Done when | Needed from Ishaan |
 | --- | --- | --- | --- |
 | 1. Ground rules | The PRD and this plan, a short README update and a `CLAUDE.md` in the repo. GitHub runs the tests on every pull request | A pull request shows a green check | — |
-| 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel still finds and checks footage as before, and one real short of each purpose passes the final check | Claude, Pixabay and paid Gemini keys |
+| 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel still finds and checks footage as before, and one real short of each purpose passes the final check | Claude, Pixabay and Gemini keys. Gemini's free plan is enough here |
 | 3. Our look | Safe text area for captions, and a new music list. Three picks became the top 3 style in step 2 | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
 | 4. Worker and database | Tables, queue, storage, and a worker that runs the builder | A row added by hand becomes a stored video, and a worker stopped halfway carries on | A Supabase project |
 | 5. Site | Sign-in, form, progress, My shorts, download with credits | A new account makes a stock short of each purpose without the terminal | — |
@@ -43,7 +43,7 @@ It can't be pointed at food or entertainment by changing the prompt alone. These
 | `lib/used-clips.ts` | One list for everyone, by city, for 30 days | By purpose when there is no city. In step 4, one list for each customer, or popular topics run out of footage |
 | `template/` | Words placed for Strae's app. The “stræ” end card is gone since step 2, so a single shot now lasts 8 seconds | Words stay clear of the TikTok and Reels buttons |
 | `run.ts` | Reads typed commands, one short at a time | Checks a request object in `newRequest`, so the website can use the same rules |
-| `lib/gemini.ts` | Free plan, calls counted in a file | Paid plan with `GEMINI_PLAN=paid`. In step 4, calls counted in the database |
+| `lib/gemini.ts` | Free plan, calls counted in a file | Free plan while building, and the paid one with `GEMINI_PLAN=paid` before outside customers use the site in step 6. In step 4, calls counted in the database |
 | `music.json` | All 13 tracks are marked as registered with Content ID | Tracks that aren't, because customers will post these videos |
 
 How the words should sound is in [writing-style.md](writing-style.md). Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel finds and checks footage exactly as before. Its words and its ending changed on December 30, 2026, because Ishaan asked for a more human voice and no end card.
@@ -115,7 +115,7 @@ Footage is the biggest one. Everything stock depends on Pixabay having enough go
 | Pixabay objects to a paid service | Commercial use of edited clips is allowed. Its [API rules](https://pixabay.com/api/docs/) ban “systematic mass downloads”, and its [terms](https://pixabay.com/en/service/terms/) ban building a similar or competing service | Ask in writing during step 2. Keep footage code behind one interface, as it is now |
 | Too few usable clips | The check rejects logos, clear faces and children, which are common in food and event footage | Measure after step 2. [Coverr](https://coverr.co/blog/free-stock-video-api-2026) is a possible second source: it says its clips are cleared for commercial use, and higher limits cost $24 a month |
 | Music claims | All 13 current tracks are registered with Content ID, so YouTube or Instagram may claim a customer's video | Replace them in step 3, and offer a download without music |
-| Gemini's free plan | [Google's terms](https://ai.google.dev/terms?hl=ru) require the paid plan for users in Europe and the UK, and users must be 18 or older | Paid plan from step 2, and an 18+ box at sign-up |
+| Gemini's free plan | [Google's terms](https://ai.google.dev/terms?hl=ru) require the paid plan for users in Europe and the UK, and users must be 18 or older | Paid plan from step 6, before outside customers, and an 18+ box at sign-up |
 | Rights to the code | It is copied from Strae, whose README reserves all rights | Ishaan says Ishar and Alex agree. Keep their yes in writing |
 | Customers type something harmful or try to steer the AI | The topic goes into Claude's prompt | Short length limit, a check before the job starts, and the typed text treated as information only |
 | Slow at busy times | One worker makes one short at a time | Show the place in the queue. Add workers once calls are counted in the database |

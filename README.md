@@ -1,8 +1,8 @@
 # Outreel
 
-> **Where this is going:** this repo is becoming a website called Outreel (a working name) that makes travel, food and entertainment shorts, from stock footage or animation. [docs/prd.md](docs/prd.md) says what it will be, and [docs/build-plan.md](docs/build-plan.md) says how it gets built. The rest of this page is what works today: travel and food shorts, made from the terminal.
+> **Where this is going:** this repo is becoming a website called Outreel (a working name) that makes travel, food and entertainment shorts, from stock footage or animation. [docs/prd.md](docs/prd.md) says what it will be, and [docs/build-plan.md](docs/build-plan.md) says how it gets built. The rest of this page is what works today: travel, food and entertainment shorts, made from the terminal.
 
-Makes short vertical travel and food videos from a topic. You give it a topic, and a city for travel, and it finds stock footage, writes the on-screen words, checks the footage, cuts it, adds music and saves a finished MP4 of 8 to 15 seconds.
+Makes short vertical travel, food and entertainment videos from a topic. You give it a topic, and a city for travel, and it finds stock footage, writes the on-screen words, checks the footage, cuts it, adds music and saves a finished MP4 of 8 to 15 seconds.
 
 ```
 topic → script → footage → footage check → cut → render → final check → <short-id>.mp4
@@ -63,6 +63,12 @@ For food, name a dish, a drink or a cuisine. There is no city, so step 4 above i
 npm run shorts -- --format quick --purpose food --topic "coffee" --setting cafe
 ```
 
+For a night out or something to do, name the activity, such as live music, an arcade, a festival or a Ferris wheel:
+
+```sh
+npm run shorts -- --format quick --purpose entertainment --topic "live music" --time night
+```
+
 `--style` picks what the words do. Leave it out and the shorts take turns:
 
 | Style | What it looks like |
@@ -78,11 +84,12 @@ The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PA
 | Option | What it does |
 |---|---|
 | `--format quick` | The kind of video. `quick` is the only one built so far |
-| `--purpose <purpose>` | `travel` or `food`. Without it you get travel. `entertainment` is next, and stops with a message until it is built |
+| `--purpose <purpose>` | `travel`, `food` or `entertainment`. Without it you get travel |
 | `--topic "…"` | What the video is about |
 | `--city "…"` | The city. Travel only |
 | `--area <id>` | The area's ID in your areas file. Leave it out if the area is called the same as the city |
 | `--setting <setting>` | `street-food`, `home-cooking`, `cafe` or `fine-dining`. Food only. Clips that fit it go first, but it is no promise |
+| `--time <time>` | `day`, `sunset` or `night`. Entertainment only. Clips that fit it go first, but it is no promise |
 | `--style <style>` | What the words do, from the table above |
 | `--mood <mood>` | `calm`, `dreamy`, `upbeat` or `epic`. Without it, the topic and Claude decide |
 | `--resume <short-id>` | Carry on from the stage that failed. Use it alone |
@@ -137,9 +144,9 @@ To block a short yourself, put `not-for-publishing.json` in its folder with `{ "
 
 Each short has a folder in `shorts/work/`. Every stage saves its answer there as `<stage>.json`, and a finished stage is not run again. The final check is the exception: it runs every time.
 
-1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food, 3 clips that fit the dish are enough, wherever they were filmed. If the words sound like an AI wrote them, Claude gets one more try.
+1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food and entertainment, 3 clips that fit the topic are enough, wherever they were filmed. If the words sound like an AI wrote them, Claude gets one more try.
 2. **Footage.** Lists up to six clips per shot and downloads the first. Clips that are too small, too short, marked as AI-made or of another city are skipped.
-3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and so is another dish than the one you asked for. Then the next is tried, up to three per shot.
+3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and so is another dish or activity than the one you asked for. For entertainment, so is a film, show or game that could be recognized. Then the next is tried, up to three per shot.
 4. **Cut.** Trims and crops each clip to 1080 × 1920 at 30 frames a second, without sound.
 5. **Render.** Draws the words, the city's name if enough clips are proven to be of it, then adds the music. The video ends on the last shot.
 6. **Final check.** Checks the finished file (shape, length, loudness, black or frozen picture) and its records (licenses, places, clips).
@@ -165,7 +172,7 @@ Captions keep the space for words that Strae's app needs. The other styles stay 
 | Folder | What is in it |
 |---|---|
 | `shorts/` | The builder: `run.ts` runs the stages in `stages/`, with shared parts in `lib/` |
-| `shorts/purposes/` | One file for each kind of short, with its audience, tone and banned words. So far travel and food |
+| `shorts/purposes/` | One file for each kind of short, with its audience, tone and banned words. Travel, food and entertainment |
 | `shorts/fixtures/` | Saved answers from each service, so tests need no keys |
 | `places/` | Reads places from Overture |
 | `cities/` | A list of the world's cities, used to notice clips filmed somewhere else |

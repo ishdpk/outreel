@@ -44,6 +44,11 @@ export const food: Purpose = {
   topic: {
     search: 'food',
     vague: ['food', 'dish', 'meal', 'cuisine', 'recipe', 'drink', 'plate', 'fresh', 'delicious'],
+    sameAs: [
+      ['barbecue', 'bbq', 'grilled meat', 'grill'],
+      ['burger', 'hamburger', 'cheeseburger'],
+      ['fries', 'french fries'],
+    ],
     choice: {
       option: 'setting',
       label: 'Setting',

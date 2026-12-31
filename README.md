@@ -167,7 +167,9 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 | How the words on screen sound | `shorts/prompts/script.ts` and `shorts/purposes/`. The style is in [docs/writing-style.md](docs/writing-style.md), and the phrases to avoid in `shorts/lib/wording.ts` |
 | The instructions given to Claude and Gemini | `shorts/prompts/`, and `shorts/purposes/` for what differs by purpose |
 
-Captions keep the space for words that Strae's app needs. The other styles stay clear of what TikTok and Instagram draw at the top, bottom and right.
+Every style keeps its words, and the city's name, in the part of the picture that TikTok, Instagram Reels and YouTube Shorts all leave clear. That area is `safe` in `shorts/template/layout.ts`. Long words get smaller to stay inside it, in `shorts/template/fit.ts`. Captions also stay clear of what Strae's app draws.
+
+To make a short again with a new look, delete `render.json` from its folder and use `--resume`. That is free, because its words and clips are saved.
 
 ## What is where
 
@@ -190,7 +192,7 @@ npm run typecheck
 npm test
 ```
 
-Neither needs keys. The test that draws a real video is skipped until Remotion has downloaded its browser.
+Neither needs keys. The tests that draw real pictures are skipped until Remotion has downloaded its browser. GitHub downloads it, so they always run there.
 
 ## How changes are made
 

@@ -21,11 +21,15 @@ export const colors = { bg: '#0b0c0e', ink: '#ece6d8' };
 export const shade = 0.6;
 
 /**
- * Where words can go. The app fills the screen with the video, so most iPhones cut about 98 off each
- * side. It draws tabs over the top, and the caption, buttons and dock over the bottom, measured from
- * src/components/clip/. The buttons are on the right and start at about 1140, or 930 on an iPhone SE.
+ * The part of the picture that TikTok, Instagram Reels and YouTube Shorts all leave clear. Below `buttonsFrom` the
+ * like and share buttons are on the right, so words end sooner there. The apps publish these margins for ads only,
+ * and a normal post looks much the same. Their numbers are in docs/build-plan.md. The top is ours: the final check
+ * compares the rows above 300 with the clip, so nothing can go there.
  */
-export const textArea = { left: 150, right: 860, top: 280, bottom: 1090 };
+export const safe = { left: 120, right: 888, rightBesideButtons: 780, buttonsFrom: 840, top: 330, bottom: 1248 };
+
+/** Where captions go: inside the safe area, and also clear of what Strae's app draws over them. */
+export const textArea = { left: 150, right: safe.rightBesideButtons, top: safe.top, bottom: 1090 };
 
 /** TikTok Sans for all words. It is free to use in videos, and looks at home among them. Its optical size stops at 36. */
 export const text = { size: 60, line: 76, weight: 700, opticalSize: 36 };
@@ -36,10 +40,17 @@ export const text = { size: 60, line: 76, weight: 700, opticalSize: 36 };
 export const label = { size: 34, line: 45, weight: 600, opticalSize: 34, gap: 18 };
 
 /**
- * Where the words of the other styles go: between what TikTok and Instagram draw at the top and the bottom, and left of
- * their buttons. The final check compares the rows above 300 with the clip, so nothing can go there.
+ * The boxes behind the words of the other styles: the space inside them, and between them. The headline is at most
+ * three lines, so the city fits under it and the ranking under that.
  */
-export const stage = { left: 80, right: 920, top: 330, bottom: 1400 };
+export const boxes = {
+  headline: { padY: 18, padX: 34, maxLines: 3 },
+  city: { padY: 10, padX: 22, gap: 16 },
+  side: { padY: 18, padX: 40 },
+  ranking: { padY: 14, padX: 30, numberGap: 22, gap: 22, top: 700 },
+  chat: { padY: 18, padX: 32, maxWidth: 580, nearGap: 10, gap: 26, top: 412 },
+};
+
 /** When things appear, in seconds. */
 export const timing = { typing: 0.7, lastMessage: 2.2, closer: 2, pop: 0.18 };
 /** When each message of a chat shows up. The first is there at once, and the last leaves time to read it. */

@@ -56,7 +56,7 @@ Narrated lists and guides come after launch. The builder's format has room for t
 - Stock footage is never presented as a specific restaurant, bar, hotel or venue.
 - Stock shorts state no facts. Animated ones may, with two independent sources for each fact.
 - Animated shorts carry a “Made with AI” label for their whole length.
-- No film or TV clips, games that can be recognized on a screen, celebrities, logos, children or recognizable faces.
+- No film or TV clips, games that can be recognized on a screen, celebrities, children or recognizable faces. No prominent logos, adverts or storefronts either: none that is the main subject, fills about a quarter of a frame or more, or is shown close up. Small signs in the background are allowed since December 31, 2026, as in Strae.
 - The customer must watch the video before downloading it. The site shows the builder's own “check by eye” warnings next to it.
 - A short that fails or is dropped costs the customer nothing, and the site says why and what to try.
 

@@ -74,10 +74,12 @@ npm run shorts -- --format quick --purpose entertainment --topic "live music" --
 | Style | What it looks like |
 |---|---|
 | `group-chat` | A chat between two friends pops up over the footage, bubble by bubble |
-| `this-or-that` | A question with two sides, one shot each, and a last line that dares viewers to pick |
-| `top-3` | A countdown from 3 to 1 with the numbers on screen from the start |
+| `this-or-that` | A question with two sides, one shot each, such as "Crust or cheese?", and a last line such as "Which one?" |
+| `top-3` | "Views, ranked", then a countdown from 3 to 1 with the numbers on screen from the start |
 | `one-line` | One joke stays on screen over 3 to 5 quick shots |
 | `captions` | A line of text on each shot, the way it was before. Only made if you ask for it |
+
+The words are plain on purpose, like a caption someone writes on their own video for friends. Only `group-chat` and `one-line` have a joke, and just one.
 
 The video is saved as `shorts/work/<short-id>/<short-id>.mp4`. The run prints PASS or FAIL for each final check, then lists any clips that nothing proves are of your city. Look at those before you use the video.
 
@@ -146,7 +148,7 @@ Each short has a folder in `shorts/work/`. Every stage saves its answer there as
 
 1. **Script.** Searches Pixabay first, and drops the topic before Claude is paid if fewer than 3 clips name the city and fit the topic. Claude then sees up to 25 clips and writes shots those clips can fill. For food and entertainment, 3 clips that fit the topic are enough, wherever they were filmed. If the words sound like an AI wrote them, Claude gets one more try.
 2. **Footage.** Lists up to six clips per shot and downloads the first. Clips that are too small, too short, marked as AI-made or of another city are skipped.
-3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a logo, a child or a clear face is rejected, and so is another dish or activity than the one you asked for. For entertainment, so is a film, show or game that could be recognized. Then the next is tried, up to three per shot.
+3. **Footage check.** Gemini looks at frames of each clip. One that shows the wrong thing, a prominent logo, a child or a clear face is rejected, and so is another dish or activity than the one you asked for. For entertainment, so is a film, show or game that could be recognized. Then the next is tried, up to three per shot. A logo, advert or storefront is prominent if it is the main subject, fills about a quarter of a frame or more, or is shown close up. Small signs in the background are allowed. **This carries a license risk:** [Pixabay's terms](https://pixabay.com/service/terms/) limit commercial use of content that shows trademarks, logos or brands, and list no exception for small ones.
 4. **Cut.** Trims and crops each clip to 1080 × 1920 at 30 frames a second, without sound.
 5. **Render.** Draws the words, the city's name if enough clips are proven to be of it, then adds the music. The video ends on the last shot.
 6. **Final check.** Checks the finished file (shape, length, loudness, black or frozen picture) and its records (licenses, places, clips).

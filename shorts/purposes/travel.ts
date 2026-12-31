@@ -12,13 +12,14 @@ export const travel: Purpose = {
     reader: 'the traveler',
     mustShowExample: 'boats on a wide river in a city',
     leaveOut: 'speed, lighting, time of day and the type of boat',
-    about: `Write about what a trip is really like: sore feet, one more street, photos nobody will look at, dinner far too late. Name one real thing in the picture instead of a vague feeling.`,
+    about: `Name one real thing in the picture instead of a vague feeling.`,
+    moments: `Write about what a trip is really like: sore feet, one more street, photos nobody will look at, dinner far too late.`,
     examples: {
       'group-chat': ["them: where are you / me: don't be mad / them: WHERE / me: ok so there was a boat", "me: quick walk then bed / them: sure / them: it's midnight / me: found another bridge"],
-      'this-or-that': ["Sunrise or sunset? / Sunrise / Sunset / Be honest about the alarm", "Window or aisle? / Window / Aisle / I need to know who I'm travelling with"],
-      'top-3': ["Travel lies, ranked / I'll pack light / We'll get up early / Just one more photo", "Good parts of any trip / The view / The snacks / Cancelling plans"],
+      'this-or-that': ['Rooftop or street level? / Rooftop / Street level / Send your answers', 'Beach or mountains? / Beach / Mountains / Which one?'],
+      'top-3': ['Views, ranked / Bridge at night / Rooftops / River at sunset', 'Beaches, ranked / Rocky beach / Beach with palm trees / Beach at sunset'],
       'one-line': ["me telling everyone I'm not a tourist", "my feet when I say one more street"],
-      captions: ["You said you'd be back by dinner / Okay, one more bridge", "Your feet hurt and you don't even care / Look at that though", "Me: I won't take any more photos / Anyway, here's the river again"],
+      captions: ['Morning walk / Lunch by the water / Sunset', 'Boats on the river / Then back over the bridge'],
     },
     music: [
       'Calm suits temples, sunrises and skylines at night. Dreamy suits skylines at night and sunsets. Upbeat suits beaches, islands, markets, food and street life. Epic suits beaches, islands, mountains and drone shots.',

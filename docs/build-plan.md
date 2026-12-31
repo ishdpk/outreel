@@ -46,7 +46,7 @@ It can't be pointed at food or entertainment by changing the prompt alone. These
 | `lib/gemini.ts` | Free plan, calls counted in a file | Free plan while building, and the paid one with `GEMINI_PLAN=paid` before outside customers use the site in step 6. In step 4, calls counted in the database |
 | `music.json` | All 13 tracks are marked as registered with Content ID | Tracks that aren't, because customers will post these videos |
 
-How the words should sound is in [writing-style.md](writing-style.md). Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel finds and checks footage exactly as before. Its words and its ending changed on December 30, 2026, because Ishaan asked for a more human voice and no end card.
+How the words should sound is in [writing-style.md](writing-style.md). Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel finds and checks footage exactly as before. Its words and its ending changed on December 30, 2026, because Ishaan asked for a more human voice and no end card. On December 31, 2026 he brought over two changes from Strae: plainer words, and small logos in the background no longer reject a clip.
 
 ## How it fits together
 
@@ -113,7 +113,8 @@ Footage is the biggest one. Everything stock depends on Pixabay having enough go
 | Risk | What we know | What to do |
 | --- | --- | --- |
 | Pixabay objects to a paid service | Commercial use of edited clips is allowed. Its [API rules](https://pixabay.com/api/docs/) ban “systematic mass downloads”, and its [terms](https://pixabay.com/en/service/terms/) ban building a similar or competing service | Ask in writing during step 2. Keep footage code behind one interface, as it is now |
-| Too few usable clips | The check rejects logos, clear faces and children, which are common in food and event footage | Measure after step 2. [Coverr](https://coverr.co/blog/free-stock-video-api-2026) is a possible second source: it says its clips are cleared for commercial use, and higher limits cost $24 a month |
+| Too few usable clips | The check rejects prominent logos, clear faces and children, which are common in food and event footage | Measure after step 2. [Coverr](https://coverr.co/blog/free-stock-video-api-2026) is a possible second source: it says its clips are cleared for commercial use, and higher limits cost $24 a month |
+| Small logos in stock clips | Pixabay's terms limit commercial use of content that shows trademarks, logos or brands, with no exception for small ones. Customers will use these videos commercially | Decide before outside customers use the site: accept it, ask Pixabay, or go back to rejecting every logo |
 | Music claims | All 13 current tracks are registered with Content ID, so YouTube or Instagram may claim a customer's video | Replace them in step 3, and offer a download without music |
 | Gemini's free plan | [Google's terms](https://ai.google.dev/terms?hl=ru) require the paid plan for users in Europe and the UK, and users must be 18 or older | Paid plan from step 6, before outside customers, and an 18+ box at sign-up |
 | Rights to the code | It is copied from Strae, whose README reserves all rights | Ishaan says Ishar and Alex agree. Keep their yes in writing |

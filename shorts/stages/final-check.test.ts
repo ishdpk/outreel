@@ -122,7 +122,7 @@ test('footage that was not checked, failed, or passed older questions', () => {
   fails(footageCheckedCheck({ ...footage, checks: failed }), /shot 2 shows a logo or advert/);
   fails(footageCheckedCheck({ ...footage, questions: 'older' }), /older questions/);
   // Just as strict, so finished shorts still pass.
-  for (const questions of STILL_GOOD_QUESTIONS) passes(footageCheckedCheck({ ...footage, questions }));
+  for (const questions of STILL_GOOD_QUESTIONS.travel) passes(footageCheckedCheck({ ...footage, questions }));
 });
 
 test('a video that was made from other clips or words than its records say', () => {

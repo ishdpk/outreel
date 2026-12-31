@@ -73,6 +73,7 @@ test('an answer that misses a part of its style goes back', () => {
     ['this-or-that', { segments: [shot(1, 'Crust')] }, /1 shots/],
     ['this-or-that', { closer: ' ' }, /closer is empty/],
     ['top-3', { segments: [shot(1, 'A'), shot(2, 'B')] }, /2 shots/],
+    ['top-3', { segments: [shot(1, 'Cold slice'), shot(2, 'B'), shot(3, 'cold slice')] }, /same words/],
     ['one-line', { segments: [shot(1), shot(2)] }, /2 shots/],
     ['one-line', { headline: 'x'.repeat(57) }, /longer than 56/],
   ] as const) assert.match(read(style, change).problems.join('; '), why);

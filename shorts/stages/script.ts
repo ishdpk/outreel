@@ -218,7 +218,7 @@ export function readAnswer(
   if (!parsed.success) return { shotList: null, problems: issuesOf(parsed.error), text };
   // A person's choice always wins, so it isn't checked.
   const mood = request.mood ?? draft.data.mood;
-  const problems = [...(request.mood ? [] : moodRules(mood, moods, parsed.data, places)), ...quickClipProblems(parsed.data, places, words), ...fallbackProblems(parsed.data, places), ...undeclaredPlaces(draft.data, request.city, places, words), ...clipProblems(parsed.data, places, clips)];
+  const problems = [...(request.mood ? [] : moodRules(mood, moods, parsed.data, places)), ...quickClipProblems(parsed.data, places, words), ...fallbackProblems(parsed.data, places), ...undeclaredPlaces(draft.data, request.city, places, words), ...sameLines(parsed.data), ...clipProblems(parsed.data, places, clips)];
   return { shotList: problems.length === 0 ? parsed.data : null, mood, problems, text };
 }
 
@@ -248,9 +248,16 @@ function readStyled(answer: string, style: StyleName, request: Pick<ShortRequest
     ...(request.mood ? [] : moodRules(mood, moods, parsed.data, [])),
     ...quickClipProblems(parsed.data, [], words),
     ...(named.length > 0 ? [`namesUsed has a name that can't be on screen: ${named.join(', ')}`] : []),
+    ...sameLines(parsed.data),
     ...clipProblems(parsed.data, [], clips),
   ];
   return { shotList: problems.length === 0 ? parsed.data : null, mood, problems, text: answer };
+}
+
+/** Two shots with the same words. Only asked of a new script, so older shorts aren't held back for it. */
+function sameLines({ segments }: ShotList): string[] {
+  const lines = segments.flatMap(({ screenText }) => normalizeName(screenText ?? '') || []);
+  return new Set(lines).size < lines.length ? ['Two shots have the same words'] : [];
 }
 
 /** The clips behind the numbers Claude gave, each one once. */

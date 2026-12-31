@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { footage, footageCheck, video } from '../config.ts';
 import { cityInText, cityLabelFor, hasProof, proofText, type CityLabel } from '../lib/city-label.ts';
 import { ClipUnavailable, ShortsError, TopicDropped } from '../lib/errors.ts';
-import { CLOSE_UPS, CROP, frameTimes, runFfmpeg, saveCloseUps, saveFrames } from '../lib/ffmpeg.ts';
+import { CROP, frameTimes, runFfmpeg, saveFrames } from '../lib/ffmpeg.ts';
 import { fileExists, readJson, saveJson } from '../lib/files.ts';
 import { askGemini, jsonOf, type GeminiAnswer } from '../lib/gemini.ts';
 import { isElsewhere } from '../lib/other-place.ts';
@@ -21,8 +21,8 @@ import { readGeminiPlan, type GeminiPlan } from '../lib/settings.ts';
 import { styleOf } from '../lib/styles.ts';
 import { clipKey, recentlyUsed } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
-import { checkRequest, checkRulesFor, logoRequest, logoRules } from '../prompts/footage-check.ts';
-import { purposeOf, type Purpose } from '../purposes/purpose.ts';
+import { checkRequest, checkRulesFor } from '../prompts/footage-check.ts';
+import { purposeOf, type Purpose, type PurposeName } from '../purposes/purpose.ts';
 import { travel } from '../purposes/travel.ts';
 import type { FoundClip } from '../sources/source.ts';
 import { downloadClip, type FootageResult } from './footage.ts';
@@ -53,8 +53,6 @@ const plainVerdictFor = ({ check }: Purpose) =>
   PlainVerdict.extend(Object.fromEntries(check.questions.map(({ name }) => [name, z.boolean()]))) as unknown as z.ZodType<z.infer<typeof PlainVerdict>>;
 /** `own` is what the purpose's own questions found wrong. */
 type Judged = Verdict & { own?: string[] };
-/** The signs come first, so that Gemini has to look for them. */
-export const LogoCheck = z.object({ signs: z.array(z.string()), logos: z.boolean(), reason: z.string() });
 
 /** One look at one clip. `problems` is empty for a clip that passed. */
 export type ClipCheck = { shot: number; clip: string; url: string; problems: string[]; placeConfirmed: boolean; reason: string; /** What Gemini recognized the city by. Missing in older shorts. */ citySeen?: string | null };
@@ -66,25 +64,29 @@ export type FootageCheckResult = { shots: CheckedShot[]; leftOut: LeftOut[]; che
 
 const answerShape = (shape: z.ZodType) => JSON.stringify(z.toJSONSchema(shape));
 /** What every look has in common. */
-const LOOK = [footageCheck.name, footageCheck.thinking, String(footageCheck.frameWidth), CROP, CLOSE_UPS];
+const LOOK = [footageCheck.name, footageCheck.thinking, String(footageCheck.frameWidth), CROP];
 /** Everything that decides what Gemini is asked, apart from the clip and the shot. */
 const questionPartsFor = (purpose: Purpose) => [
-  ...LOOK, frameTimes(1).join(), checkRulesFor(purpose), checkRequest('', purpose.hasCity ? '' : null, null), logoRules, logoRequest,
-  answerShape(purpose.hasCity ? Verdict : plainVerdictFor(purpose)), answerShape(LogoCheck),
+  ...LOOK, frameTimes(1).join(), checkRulesFor(purpose), checkRequest('', purpose.hasCity ? '' : null, null),
+  answerShape(purpose.hasCity ? Verdict : plainVerdictFor(purpose)),
 ];
 /** Stands for the questions as they are now, so the final check can tell when a clip passed older, easier ones. */
 const questionsFor = (purpose: Purpose) => createHash('sha256').update(questionPartsFor(purpose).join('\n')).digest('hex').slice(0, 12);
 export const QUESTION_PARTS = questionPartsFor(travel);
 export const QUESTIONS = questionsFor(travel);
 /**
- * Older questions for travel that were just as strict, so clips that passed them still count. The first is from
- * before Gemini was asked if it recognizes the city, which only decides the label. If a question gets
- * stricter, empty this list.
+ * Older questions that were just as strict or stricter, so clips that passed them still count. Travel's first is
+ * from before Gemini was asked if it recognizes the city, which only decides the label. The last of each purpose is
+ * from when any logo, however small, rejected a clip. If a question gets stricter, empty these lists.
  */
-export const STILL_GOOD_QUESTIONS = ['fb803ad77a30'];
+export const STILL_GOOD_QUESTIONS: Record<PurposeName, string[]> = {
+  travel: ['fb803ad77a30', 'd073a55daf1f'],
+  food: ['7d1e31fa1bde'],
+  entertainment: ['caeddf98fbc7'],
+};
 /** The questions a clip may have passed, for the final check. */
 export function goodQuestions(purpose: Purpose): string[] {
-  return [questionsFor(purpose), ...(purpose.name === 'travel' ? STILL_GOOD_QUESTIONS : [])];
+  return [questionsFor(purpose), ...STILL_GOOD_QUESTIONS[purpose.name]];
 }
 
 type Candidate = { clip: FoundClip; file: string; placeConfirmed: boolean; proven: boolean };
@@ -240,7 +242,7 @@ async function lookIfPossible(context: StageContext, tries: Tries, clip: FoundCl
   }
 }
 
-/** Looks at the whole frames. A clip that passes gets a closer look for logos, because small and dark ones are missed. */
+/** Shows Gemini three frames of a clip, and asks everything in one go. */
 async function look(context: StageContext, tries: Tries, file: string, seconds: number, name: string, ask: string): Promise<Judged> {
   const run = context.runFfmpeg ?? runFfmpeg;
   const folder = join(context.folder, 'checks');
@@ -251,12 +253,9 @@ async function look(context: StageContext, tries: Tries, file: string, seconds: 
   const rules = checkRulesFor(purpose);
   const pictures = () => saveFrames(run, clipFile, seconds, folder, name);
 
-  const verdict: Judged = purpose.hasCity
+  return purpose.hasCity
     ? await askOnce(about, name, Verdict, rules, ask, pictures)
     : judge(purpose, await askOnce(about, name, plainVerdictFor(purpose), rules, ask, pictures));
-  if (problemsOf(verdict).problems.length > 0) return verdict;
-  const closer = await askOnce(about, `${name}-logos`, LogoCheck, logoRules, logoRequest, () => saveCloseUps(run, clipFile, seconds, folder, name));
-  return closer.logos ? { ...verdict, logos: true, reason: closer.reason } : verdict;
 }
 
 function judge({ check }: Purpose, answer: z.infer<typeof PlainVerdict>): Judged {
@@ -308,7 +307,7 @@ export function citySeenIn({ couldBeCity, recognizesCity, cityClue, landmarks }:
 export function problemsOf(verdict: Judged): { problems: string[]; wrongForAll: boolean } {
   const always = [
     !verdict.couldBeCity && 'could not be this city',
-    verdict.logos && 'shows a logo or advert',
+    verdict.logos && 'shows a prominent logo or advert',
     verdict.children && 'shows a child',
     verdict.clearFaces && 'shows a clear face',
     verdict.looksAiMade && 'looks AI-made',

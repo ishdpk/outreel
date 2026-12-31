@@ -12,13 +12,14 @@ export const entertainment: Purpose = {
     reader: 'someone deciding whether to leave the house',
     mustShowExample: 'a crowd with raised hands in front of a lit stage',
     leaveOut: 'the kind of music, the number of people, the weather and the time of day',
-    about: `Write about what going out is really like: leaving early that never happens, losing your voice, one more game, sore feet on the way home. Name one real thing in the picture, such as the crowd, the lights or the queue, instead of a vague feeling. Say nothing about when or where something is on, tickets, who plays, drinking or winning money. For live music and festivals, open on the crowd if a clip shows it.`,
+    moments: `Write about what going out is really like: leaving early that never happens, losing your voice, one more game, sore feet on the way home.`,
+    about: `Name one real thing in the picture, such as the crowd, the lights or the queue, instead of a vague feeling. Say nothing about when or where something is on, tickets, who plays, drinking or winning money. For live music and festivals, open on the crowd if a clip shows it.`,
     examples: {
       'group-chat': ['them: one song then we leave / me: ok / them: ok one more / me: my shoes are gone', "me: I'm so bad at this game / them: same / them: rematch / me: it's been hours / them: AGAIN"],
-      'this-or-that': ['Front row or back row? / Front row / Back row / Your knees already know', 'Ferris wheel or roller coaster? / Ferris wheel / Roller coaster / Your stomach gets a vote too'],
-      'top-3': ["Lies before a concert, ranked / Home by midnight / Just for one song / I won't film it", 'Excuses for losing, ranked / Broken controller / I was going easy / Sun in my eyes, indoors'],
+      'this-or-that': ['Front row or back row? / Front row / Back row / Which one?', 'Ferris wheel or roller coaster? / Ferris wheel / Roller coaster / Send your answers'],
+      'top-3': ['Fair rides, ranked / Bumper cars / Ferris wheel / Roller coaster', 'Things to do, ranked / Bowling / Karaoke / Live music'],
       'one-line': ['me on the ride I said looked easy', 'my voice the day after a concert'],
-      captions: ["You said you'd leave early / That was before this song", "Everybody's good at this until someone's watching / Anyway, your turn"],
+      captions: ['Arcade first / Then bowling', 'Front row / Lights down'],
     },
     music: [
       'Upbeat suits concerts, parties, arcades, bowling and fairs. Epic suits big stages, fireworks, roller coasters and drone shots. Dreamy suits a Ferris wheel at dusk, lanterns and slow lights. Calm suits museums, aquariums and board games.',

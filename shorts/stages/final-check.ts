@@ -16,10 +16,11 @@ import type { Home } from '../lib/other-place.ts';
 import { clipKey } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
 import { purposeOf } from '../purposes/purpose.ts';
+import { travel } from '../purposes/travel.ts';
 import type { Overlay, ShotList } from '../schema.ts';
 import { shade } from '../template/layout.ts';
 import type { CutResult } from './cut.ts';
-import { goodQuestions, QUESTIONS, STILL_GOOD_QUESTIONS, type FootageCheckResult } from './footage-check.ts';
+import { goodQuestions, type FootageCheckResult } from './footage-check.ts';
 import type { RenderResult } from './render.ts';
 import { quickClipProblems, wordsOn, type ScriptResult, type WordRules } from './script.ts';
 import type { Stage } from './stage.ts';
@@ -221,7 +222,7 @@ export function recordsCheck({ shots }: FootageCheckResult, cut: CutResult, { sh
 }
 
 /** The record of what Gemini found. This doesn't ask Gemini again. */
-export function footageCheckedCheck(footage: FootageCheckResult, good: string[] = [QUESTIONS, ...STILL_GOOD_QUESTIONS]): Check {
+export function footageCheckedCheck(footage: FootageCheckResult, good: string[] = goodQuestions(travel)): Check {
   const { shots, questions } = footage;
   return check('Footage was checked', `${shots.length} clips passed`, [
     !good.includes(questions) && 'the clips were checked with older questions. Delete footage-check.json, cut.json and render.json, and resume it to check them again',

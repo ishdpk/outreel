@@ -43,7 +43,7 @@ cp .env.example .env
 | `GEMINI_PLAN` | `free`, or `paid` if billing is on for that key. Left out, it means `free` |
 | `SHORTS_MAX_USD_PER_SHORT` | The most one short may cost, in US dollars, such as `0.50` |
 
-**3. Download some music.** The music files are not in this repo. Open `shorts/music.json`, follow a track's `url`, and download it into a new folder called `shorts/music/`, keeping the exact name in `file`. One track per mood (`calm`, `dreamy`, `upbeat`, `epic`) is enough to start.
+**3. Download some music.** The music files are not in this repo. Open `shorts/music.json`, follow a track's `url`, and download it into a new folder called `shorts/music/`, under the exact name in `file`. Only a track with a date in `testedOn` can be used. One track per mood (`calm`, `dreamy`, `upbeat`, `epic`) is enough to start.
 
 **4. Get the places.** The builder only names real places, which it reads from [Overture Maps](https://overturemaps.org/). This needs no key. The two sample areas are Lisbon and Manhattan:
 
@@ -117,12 +117,17 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 
 ## Add music
 
-1. Find a track on [Pixabay's music page](https://pixabay.com/music/). Pick one without singing, and listen to the start, because a short uses only the first 8 to 12 seconds.
-2. Download it into `shorts/music/`.
-3. Copy an entry in `shorts/music.json` and change `file`, `title`, `artist`, `url` and `mood`.
-4. Set `inContentId` to `true` if the page says "Content ID Registered", or if you aren't sure. YouTube or Instagram may claim a video with such a track.
-5. Set `isAiMade` to `true` if the page says "AI generated".
-6. Run `npm test`, which finds most mistakes.
+Customers post these videos, so the builder refuses a track that YouTube could claim. Pixabay marks registered tracks, but not every musician sets the mark, so each track is also tested on YouTube.
+
+1. Find a track on [Pixabay's music page](https://pixabay.com/music/). Open its own page, because search results don't show the mark. Skip it if the page says "Content ID Registered".
+2. Pick one without singing, and listen to the start. A short uses at most the first 15 seconds.
+3. Download it into `shorts/music/`.
+4. Copy an entry in `shorts/music.json` and change `file`, `title`, `artist`, `url` and `mood`. Set `isAiMade` to `true` if the page says "AI generated", and `testedOn` to `null`.
+5. Run `npm run music-test`. It puts the first 30 seconds of every untested track into `shorts/work/music-test.mp4`, and prints when each one plays.
+6. Upload that video to YouTube as **Private**, and wait for the copyright check. Take a claimed track off the list. For the others, set `testedOn` to today, such as `"2026-12-31"`.
+7. Run `npm test`, which finds most mistakes.
+
+YouTube says its check isn't final, and it says nothing about Instagram or TikTok. If a video is claimed later, take its track off the list. The next `--resume` of a short that has it fails the final check, and says how to get other music.
 
 ## When it stops
 
@@ -132,6 +137,8 @@ The four numbers are the edges of a box on the map, in degrees. `landmarks` are 
 | `node: .env: not found` | Run `cp .env.example .env`, then fill it in |
 | No saved places | Run `npm run places`, and check `--area` |
 | No music for this short | Download one of the tracks it lists, or start again with another `--mood`. Nothing has been paid for yet |
+| No track on the list has passed the YouTube test | Follow "Add music" from step 5 |
+| `the music is not in music.json`, or a problem with its track | Delete `render.json` from the short's folder, then use `--resume`. It gets other music, for free |
 | The topic was dropped | Pixabay has too little footage that fits. Try another topic, or a plainer word for a dish, such as "noodles". A dropped topic can't be resumed |
 | `names a place` for a cuisine | Add the word to `names` in `shorts/purposes/food.ts`, unless it is a real place or a restaurant |
 | Stopped at the spending cap | Raise `SHORTS_MAX_USD_PER_SHORT`, then use `--resume` |

@@ -11,7 +11,7 @@ import { cityLabelFor, hasProof, labelProblems, lastLook, proofText } from '../l
 import { ShortsError } from '../lib/errors.ts';
 import { loudnessOf, runFfmpeg, runFfprobe, videoFacts, type RunFfmpeg, type VideoFacts } from '../lib/ffmpeg.ts';
 import { fileExists, readJson, saveJson } from '../lib/files.ts';
-import { OLD_MOOD, readTracks, type Mood, type Track } from '../lib/music.ts';
+import { OLD_MOOD, readTracks, trackProblem, type Mood, type Track } from '../lib/music.ts';
 import type { Home } from '../lib/other-place.ts';
 import { clipKey } from '../lib/used-clips.ts';
 import { whereOf } from '../lib/where.ts';
@@ -52,6 +52,7 @@ export const finalCheckStage: Stage = {
     if (render.frames > shotFrames) throw new ShortsError('This video still has the old end card. Delete cut.json and render.json from its folder and resume it. If it is then too short, start the topic again.');
     const segments = cut.shots.map((shot) => join(folder, shot.file));
     const purpose = purposeOf(request, context.purposes);
+    const tracks = context.tracks ?? readTracks();
     const { saved, home, sights } = whereOf(context);
     // Without a city this is empty, so any named place fails.
     const placeIds = new Set((saved?.places ?? []).map(({ overtureId }) => overtureId));
@@ -70,8 +71,8 @@ export const finalCheckStage: Stage = {
       placesCheck(shotList, footage, placeIds),
       cityLabelCheck(footage, render, home, sights),
       factsCheck(shotList, footage, places, purpose),
-      licenseCheck(footage, render, readTracks()),
-      moodCheck(mood ?? OLD_MOOD, render, readTracks()),
+      licenseCheck(footage, render, tracks),
+      moodCheck(mood ?? OLD_MOOD, render, tracks),
       blockedCheck(blockIn(folder)),
     ]);
 
@@ -305,9 +306,12 @@ export function factsCheck(shotList: ShotList, { shots }: FootageCheckResult, pl
   ]);
 }
 
+const OTHER_MUSIC = 'Delete render.json from its folder and resume it to get other music';
+
 export function licenseCheck({ shots }: FootageCheckResult, { credits, track }: RenderResult, tracks: Track[]): Check {
   const isLink = (text: string | undefined) => /^https:\/\/\S+$/.test(text ?? '');
   const ours = tracks.find(({ file }) => file === track.file);
+  const claimable = ours ? trackProblem(ours) : null;
   return check('Licenses', `${shots.length} clips and 1 music track on record`, [
     ...shots.map(({ clip }, i) => {
       const credit = credits.footage[i];
@@ -315,7 +319,8 @@ export function licenseCheck({ shots }: FootageCheckResult, { credits, track }: 
       return !isWhole && `shot ${i + 1} has no whole license record`;
     }),
     credits.footage.length > shots.length && 'a clip is credited that is not in the video',
-    (!ours || !isLink(track.url) || track.license !== ours.license || track.url !== ours.url) && 'the music is not in music.json',
+    (!ours || !isLink(track.url) || track.license !== ours.license || track.url !== ours.url) && `the music is not in music.json. ${OTHER_MUSIC}`,
+    claimable !== null && `the music ${claimable}. ${OTHER_MUSIC}`,
     credits.music !== `${track.title} by ${track.artist}` && 'the music has no credit',
   ]);
 }

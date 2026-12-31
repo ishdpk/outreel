@@ -8,8 +8,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { scriptModel } from '../config.ts';
 import { SAMPLE_AREA } from '../fixtures/sample-area.ts';
+import { TRACKS } from '../fixtures/tracks.ts';
 import { readJson, saveJson } from '../lib/files.ts';
-import { readTracks } from '../lib/music.ts';
 import { runShort as run } from '../run.ts';
 import type { ShotList } from '../schema.ts';
 import type { FoundClip } from '../sources/source.ts';
@@ -52,13 +52,14 @@ function setUp(answers: (object | number)[], env: NodeJS.ProcessEnv = {}, hits: 
   const workFolder = join(root, 'work');
   const musicFolder = join(root, 'music');
   for (const folder of [placesFolder, musicFolder]) mkdirSync(folder);
-  for (const { file } of readTracks()) writeFileSync(join(musicFolder, file), 'music');
+  for (const { file } of TRACKS) writeFileSync(join(musicFolder, file), 'music');
   const { places } = readJson<{ places: object[] }>(join(fixtures, 'places.json'));
   saveJson(join(placesFolder, 'sample.json'), { area: SAMPLE_AREA, places });
   const searched: string[] = [];
   const sent: Sent[] = [];
   const lines: string[] = [];
   const setup = {
+    tracks: TRACKS,
     workFolder,
     placesFolder,
     musicFolder,

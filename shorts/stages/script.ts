@@ -80,7 +80,7 @@ export const scriptStage: Stage = {
     const purpose = purposeOf(request, context.purposes);
     const choice = choiceWords(request, purpose);
     // First, because without music there is no point in paying for a script.
-    const moods = moodsToOffer({ ...request, topic: [request.topic, ...choice.slice(0, 1)].join(' ') }, context.musicFolder ?? MUSIC_FOLDER);
+    const moods = moodsToOffer({ ...request, topic: [request.topic, ...choice.slice(0, 1)].join(' ') }, context.musicFolder ?? MUSIC_FOLDER, context.tracks);
     const where = whereOf(context);
     const places = where.home ? choosePlaces(where.saved, request.topic, where.home.city) : [];
     const tries = new Tries(log, context.retryWaitMs);

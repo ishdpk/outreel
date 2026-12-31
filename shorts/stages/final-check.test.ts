@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { TRACKS } from '../fixtures/tracks.ts';
 import { runFfmpeg, runFfprobe, type RunFfmpeg, type RunFfprobe } from '../lib/ffmpeg.ts';
 import { LimitReached, TopicDropped } from '../lib/errors.ts';
 import { readJson, saveJson } from '../lib/files.ts';
-import { readTracks } from '../lib/music.ts';
 import { SAMPLE_AREA } from '../fixtures/sample-area.ts';
 import { cityLabelFor } from '../lib/city-label.ts';
 import { homeOf } from '../lib/other-place.ts';
@@ -26,7 +26,6 @@ import type { Stage } from './stage.ts';
 const ID = 'tower-20261228';
 const PLACES = [{ id: 'esb', name: 'Empire State Building' }];
 const FACTS = { width: 1080, height: 1920, fps: 30, frames: 240, startsAt: 0, isHdr: false, hasSound: true };
-const tracks = readTracks();
 
 const passes = ({ name, problems }: Check) => assert.deepEqual(problems, [], name);
 const fails = ({ problems }: Check, why: RegExp) => assert.match(problems.join('; '), why);
@@ -66,10 +65,10 @@ function records() {
     shown: footage.shots.map(({ screenText }, i) => ({ clip: `pixabay-${i}`, text: screenText })),
     credits: {
       footage: footage.shots.map((shot) => ({ ...shot.clip.credit, license: shot.clip.license })),
-      music: `${tracks[0].title} by ${tracks[0].artist}`,
+      music: `${TRACKS[0].title} by ${TRACKS[0].artist}`,
       hasAiVoice: false,
     },
-    track: tracks[0],
+    track: TRACKS[0],
   };
   const cut: CutResult = {
     shots: [1, 2].map((shot) => ({ clip: `pixabay-${shot - 1}`, file: `build/seg-0${shot}.mp4`, frames: 120 })),
@@ -250,23 +249,26 @@ test('a fact, a voice or a place without its ID', () => {
 test('a clip or a track without a whole license record', () => {
   const { footage, render } = records();
   const { credits, track } = render;
-  passes(licenseCheck(footage, render, tracks));
+  passes(licenseCheck(footage, render, TRACKS));
   const withCredit = (change: object) => ({ ...render, credits: { ...credits, footage: [{ ...credits.footage[0], ...change }, credits.footage[1]] } });
   for (const change of [{ license: '' }, { url: '' }, { author: ' ' }, { id: 'other' }]) {
-    fails(licenseCheck(footage, withCredit(change), tracks), /shot 1 has no whole license/);
+    fails(licenseCheck(footage, withCredit(change), TRACKS), /shot 1 has no whole license/);
   }
-  fails(licenseCheck(footage, { ...render, credits: { ...credits, footage: [...credits.footage, credits.footage[0]] } }, tracks), /not in the video/);
-  fails(licenseCheck(footage, { ...render, track: { ...track, license: 'https://example.com' } }, tracks), /not in music.json/);
-  fails(licenseCheck(footage, { ...render, track: { ...track, file: 'other.mp3' } }, tracks), /not in music.json/);
-  fails(licenseCheck(footage, { ...render, credits: { ...credits, music: null } }, tracks), /music has no credit/);
+  fails(licenseCheck(footage, { ...render, credits: { ...credits, footage: [...credits.footage, credits.footage[0]] } }, TRACKS), /not in the video/);
+  fails(licenseCheck(footage, { ...render, track: { ...track, license: 'https://example.com' } }, TRACKS), /not in music.json/);
+  fails(licenseCheck(footage, { ...render, track: { ...track, file: 'other.mp3' } }, TRACKS), /not in music.json/);
+  fails(licenseCheck(footage, { ...render, credits: { ...credits, music: null } }, TRACKS), /music has no credit/);
+  const listed = (change: object) => TRACKS.map((one) => (one.file === track.file ? { ...one, ...change } : one));
+  fails(licenseCheck(footage, render, listed({ inContentId: true })), /Content ID.*Delete render.json/);
+  fails(licenseCheck(footage, render, listed({ testedOn: null })), /YouTube test.*Delete render.json/);
 });
 
 test('music of another mood than the short', () => {
   const { render } = records();
-  const { mood } = tracks[0];
-  passes(moodCheck(mood, render, tracks));
-  fails(moodCheck('epic', render, tracks), /the short is epic, and its music is calm/);
-  fails(moodCheck(mood, { ...render, track: { ...render.track, file: 'other.mp3' } }, tracks), /not in music.json/);
+  const { mood } = TRACKS[0];
+  passes(moodCheck(mood, render, TRACKS));
+  fails(moodCheck('epic', render, TRACKS), /the short is epic, and its music is calm/);
+  fails(moodCheck(mood, { ...render, track: { ...render.track, file: 'other.mp3' } }, TRACKS), /not in music.json/);
 });
 
 test('a short that a person blocked', () => {
@@ -296,6 +298,7 @@ function setUp(tools: { runFfmpeg?: RunFfmpeg; runFfprobe?: RunFfprobe } = {}) {
 
   const light = (low: number, high: number) => `lavfi.signalstats.YLOW=${low}\nlavfi.signalstats.YHIGH=${high}\nlavfi.signalstats.YMAX=${high}\n`;
   const setup = {
+    tracks: TRACKS,
     workFolder,
     placesFolder,
     env: { SHORTS_MAX_USD_PER_SHORT: '0.50' },

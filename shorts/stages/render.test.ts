@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { music, video } from '../config.ts';
+import { TRACKS } from '../fixtures/tracks.ts';
 import { ClipUnavailable } from '../lib/errors.ts';
 import { loudnessOf, runFfmpeg, type RunFfmpeg } from '../lib/ffmpeg.ts';
 import { readJson, saveJson } from '../lib/files.ts';
-import { readTracks } from '../lib/music.ts';
 import type { DrawVideo } from '../lib/remotion.ts';
 import { runShort } from '../run.ts';
 import { colors, shade, textArea, type VideoProps } from '../template/layout.ts';
@@ -26,7 +26,7 @@ function setUp({ frames = '105', sound = true, withMusic = true, badMusic = fals
   const musicFolder = join(workFolder, 'music');
   mkdirSync(join(folder, 'build'), { recursive: true });
   mkdirSync(musicFolder);
-  if (withMusic) for (const { file } of readTracks()) writeFileSync(join(musicFolder, file), 'music');
+  if (withMusic) for (const { file } of TRACKS) writeFileSync(join(musicFolder, file), 'music');
   saveJson(join(folder, 'request.json'), { id: ID, format: 'quick', topic: 'Tower', city: 'New York', areaId: null });
   const clip = (id: string) => ({ source: 'pixabay', credit: { id, author: `Author ${id}`, url: `https://example.com/${id}` }, license: 'https://example.com/license' });
   saveJson(join(folder, 'script.json'), {});
@@ -37,6 +37,7 @@ function setUp({ frames = '105', sound = true, withMusic = true, badMusic = fals
 
   const drawn: { props: object; files: string[] }[] = [];
   const setup = {
+    tracks: TRACKS,
     workFolder,
     musicFolder,
     placesFolder: '',
@@ -109,7 +110,7 @@ test('every clip and the music track are on record with their link and license',
 
 test('a missing track, a wrong length and lost sound each stop the render', async () => {
   for (const [options, message] of [
-    [{ withMusic: false }, /missing from shorts\/music\/. Download it from https:\/\/pixabay.com/],
+    [{ withMusic: false }, /Download one of these into shorts\/music\/:[^]*https:\/\/pixabay.com/],
     [{ badMusic: true }, /music file .* can't be played/],
     [{ frames: '104' }, /104 of 105 frames/],
     [{ sound: false }, /no sound/],

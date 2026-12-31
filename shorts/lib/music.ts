@@ -20,10 +20,12 @@ const Track = z.object({
   url: z.url(),
   license: z.url(),
   mood: z.enum(MOODS),
-  /** YouTube, Instagram and others may claim a video with this music. Our own app has no such check. */
+  /** Its page says "Content ID Registered", or a video with it was claimed. Then nobody's short may have it. */
   inContentId: z.boolean(),
   /** Whether its page says it was made with AI. */
   isAiMade: z.boolean(),
+  /** The day YouTube's copyright check found nothing, or null before that. Not every musician marks a registered track. */
+  testedOn: z.iso.date().nullable(),
 });
 export type Track = z.infer<typeof Track>;
 
@@ -32,6 +34,12 @@ export const MUSIC_FOLDER = join(SHORTS, 'music');
 
 export function readTracks(): Track[] {
   return z.array(Track).min(1).parse(JSON.parse(readFileSync(join(SHORTS, 'music.json'), 'utf8')));
+}
+
+/** Why a track can't be in a short, or null if it can. Customers post these videos, so a claim would hit them. */
+export function trackProblem({ inContentId, testedOn }: Track): string | null {
+  if (inContentId) return 'is registered with Content ID, so a video with it can be claimed';
+  return testedOn === null ? 'has not passed the YouTube test' : null;
 }
 
 /** What suits each kind of scene. A topic with none of these words can have any mood. */
@@ -62,17 +70,16 @@ export function moodProblems(mood: Mood, texts: string[]): string[] {
  * The moods Claude can choose from: the one the person set, or those that suit the topic. Only
  * moods we can play count, so a file that is missing on this computer stops the run here.
  */
-export function moodsToOffer({ topic, mood }: { topic: string; mood?: Mood | null }, musicFolder: string): Mood[] {
+export function moodsToOffer({ topic, mood }: { topic: string; mood?: Mood | null }, musicFolder: string, tracks = readTracks()): Mood[] {
   const wanted = mood ? [mood] : moodsFor(topic);
-  const tracks = readTracks();
-  const offered = wanted.filter((one) => tracks.some((track) => track.mood === one && isHere(track, musicFolder)));
+  const offered = wanted.filter((one) => tracks.some((track) => track.mood === one && trackProblem(track) === null && isHere(track, musicFolder)));
   if (offered.length > 0) return offered;
   throw new ShortsError(noMusic(wanted, tracks));
 }
 
 function noMusic(wanted: Mood[], tracks: Track[]): string {
-  const missing = tracks.filter((track) => wanted.includes(track.mood)).map(({ file, url }) => `\n- ${file} from ${url}`);
-  const fix = missing.length > 0 ? `Download one of these into shorts/music/:${missing.join('')}\nOr` : 'Add a track to shorts/music.json, or';
+  const missing = tracks.filter((track) => wanted.includes(track.mood) && trackProblem(track) === null).map(({ file, url }) => `\n- ${file} from ${url}`);
+  const fix = missing.length > 0 ? `Download one of these into shorts/music/:${missing.join('')}\nOr` : 'No track on the list has passed the YouTube test yet: run npm run music-test. Or';
   return `No music for this short. It needs a track that is ${wanted.join(' or ')}. ${fix} start again with another --mood. "Music" in README.md says how.`;
 }
 
@@ -83,19 +90,17 @@ function isHere({ file }: Track, musicFolder: string): boolean {
 type UsedTrack = { shortId: string; file: string };
 
 /**
- * A short keeps the track it got the first time. Otherwise it gets one with its mood, and not the
- * one the last short got, unless there is no other. `mood` is null for shorts from before moods.
+ * A short keeps the track it got the first time, unless nobody may use that one any more. Otherwise
+ * it gets one with its mood, and not the one the last short got, unless there is no other. `mood` is null for shorts from before moods.
  */
 export function trackFor(shortId: string, mood: Mood | null, { workFolder, musicFolder }: { workFolder: string; musicFolder: string }, tracks = readTracks()): Track {
-  const inMood = tracks.filter((track) => track.mood === (mood ?? OLD_MOOD));
+  const inMood = tracks.filter((track) => track.mood === (mood ?? OLD_MOOD) && trackProblem(track) === null);
   const file = join(workFolder, 'used-tracks.json');
   const used = fileExists(file) ? readJson<UsedTrack[]>(file) : [];
   const own = used.find((one) => one.shortId === shortId);
-  const kept = mood === null ? chooseTrack(tracks.filter((track) => OLD_TRACKS.includes(track.file)), shortId) : inMood.find((track) => track.file === own?.file);
+  const kept = inMood.find((track) => track.file === own?.file);
   if (kept) {
     if (!isHere(kept, musicFolder)) throw new ShortsError(`The music file ${kept.file} is missing from shorts/music/. Download it from ${kept.url}.`);
-    // An older short is written down now, so the next one gets another track.
-    if (!own) saveJson(file, [...used, { shortId, file: kept.file }]);
     return kept;
   }
 
@@ -109,8 +114,6 @@ export function trackFor(shortId: string, mood: Mood | null, { workFolder, music
 
 /** All our music was calm before tracks had a mood. */
 export const OLD_MOOD: Mood = 'calm';
-/** The whole list back then. Older shorts got one by their ID, so adding tracks must not change this. */
-const OLD_TRACKS = ['andriig-calm-calm-music-632887.mp3', 'apalonbeats-calm-background-music-633774.mp3', 'monume-soft-background-music-577017.mp3'];
 
 /** Always the same one for the same short. */
 export function chooseTrack(tracks: Track[], id: string): Track {

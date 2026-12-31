@@ -8,6 +8,7 @@
   "scripts": {
     "places": "node places/import-places.ts",
     "shorts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env shorts/run.ts",
+    "music-test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON shorts/music-test.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"**/*.test.ts\""
   },

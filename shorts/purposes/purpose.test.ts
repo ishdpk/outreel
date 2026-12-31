@@ -12,10 +12,10 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { footageCheck } from '../config.ts';
 import { samplePlaces } from '../fixtures/sample-area.ts';
+import { TRACKS } from '../fixtures/tracks.ts';
 import { listTopicClips } from '../lib/clip-list.ts';
 import { readJson, saveJson } from '../lib/files.ts';
 import type { GeminiAnswer } from '../lib/gemini.ts';
-import { readTracks } from '../lib/music.ts';
 import { readGeminiPlan } from '../lib/settings.ts';
 import { markUsed, recentlyUsed } from '../lib/used-clips.ts';
 import { checkRules, checkRulesFor } from '../prompts/footage-check.ts';
@@ -106,7 +106,7 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
   const workFolder = mkdtempSync(join(tmpdir(), 'shorts-'));
   const musicFolder = join(workFolder, 'music');
   mkdirSync(musicFolder);
-  for (const { file } of readTracks()) writeFileSync(join(musicFolder, file), 'music');
+  for (const { file } of TRACKS) writeFileSync(join(musicFolder, file), 'music');
   const hits = [1, 2, 3].map((id) => ({
     id, pageURL: `https://pixabay.com/videos/id-${id}/`, type: 'film', duration: 20, user: 'Sample Author', isAiGenerated: false, noAiTraining: false,
     heading: 'Ramen bowl', tags: 'ramen, japan, noodles', description: '', videos: { large: { url: `https://cdn.example.com/${id}.mp4`, width: 1080, height: 1920, size: 1 } },
@@ -122,6 +122,7 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
   const gemini = saved<GeminiAnswer>('gemini-check-pass');
   const [sent, searched, lines]: string[][] = [[], [], []];
   const setup = {
+    tracks: TRACKS,
     workFolder, musicFolder, retryWaitMs: 0, geminiGapMs: 0, now: NOW,
     // Empty, so a stage that still looks for a city's places fails.
     placesFolder: join(workFolder, 'no-places'),
@@ -232,7 +233,7 @@ async function finished() {
   const id = await runShort(run.args, run.setup, threeStages);
   const footage = run.read<FootageCheckResult>(id, 'footage-check');
   const { shotList, places } = run.read<ScriptResult>(id, 'script');
-  const track = readTracks().find(({ mood }) => mood === 'upbeat')!;
+  const track = TRACKS.find(({ mood }) => mood === 'upbeat')!;
   const render: RenderResult = {
     file: `${id}.mp4`, frames: 240, loudness: -14, cityLabel: null, track,
     shown: footage.shots.map(({ clip, screenText }) => ({ clip: `pixabay-${clip.credit.id}`, text: screenText })),

@@ -54,7 +54,7 @@ export const renderStage: Stage = {
     const seconds = frames / video.fps;
     const musicFolder = context.musicFolder ?? MUSIC_FOLDER;
     const { mood, shotList } = readJson<ScriptResult>(join(folder, 'script.json'));
-    const track = trackFor(request.id, mood ?? null, { workFolder: context.workFolder, musicFolder });
+    const track = trackFor(request.id, mood ?? null, { workFolder: context.workFolder, musicFolder }, context.tracks);
 
     // Remotion only sees files in one folder, so everything it needs is copied there.
     const build = join(folder, 'build');

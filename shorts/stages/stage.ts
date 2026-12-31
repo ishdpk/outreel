@@ -1,5 +1,5 @@
 import type { RunFfmpeg, RunFfprobe } from '../lib/ffmpeg.ts';
-import type { Mood } from '../lib/music.ts';
+import type { Mood, Track } from '../lib/music.ts';
 import type { DrawVideo } from '../lib/remotion.ts';
 import type { StyleName } from '../lib/styles.ts';
 import type { Spending } from '../lib/spending.ts';
@@ -52,6 +52,8 @@ export type StageContext = {
   drawVideo?: DrawVideo;
   /** Tests use their own, because Git doesn't have our music. */
   musicFolder?: string;
+  /** Tests use their own list, so a change in ours doesn't break them. */
+  tracks?: Track[];
 };
 
 export type Stage = {

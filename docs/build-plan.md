@@ -4,13 +4,13 @@ How the website in [prd.md](prd.md) gets built, in order. Terms were checked on 
 
 ## Steps
 
-Eleven steps, most of them one pull request each. Step 2 takes four: the groundwork, food, the four styles, then entertainment. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
+Eleven steps, most of them one pull request each. Step 2 took four: the groundwork, food, the four styles, then entertainment. Step 3 takes two: the words, then the music. Work starts on a step only after Ishaan says go, and he merges every pull request by hand. Stock footage goes online first, then animation, then payments.
 
 | Step | What it delivers | Done when | Needed from Ishaan |
 | --- | --- | --- | --- |
 | 1. Ground rules | The PRD and this plan, a short README update and a `CLAUDE.md` in the repo. GitHub runs the tests on every pull request | A pull request shows a green check | — |
 | 2. Three purposes | Travel, food and entertainment in the builder, run from the terminal | Travel still finds and checks footage as before, and one real short of each purpose passes the final check | Claude, Pixabay and Gemini keys. Gemini's free plan is enough here |
-| 3. Our look | Safe text area for captions, and a new music list. Three picks became the top 3 style in step 2 | A short looks right in TikTok and Instagram drafts on a phone | 8 or more tracks without Content ID |
+| 3. Our look | Words where no app covers them, then a new music list. Three picks became the top 3 style in step 2 | A short of each style looks right in TikTok and Instagram drafts on a phone, and its music isn't in Content ID | 8 or more tracks without Content ID, and a private YouTube upload to test them |
 | 4. Worker and database | Tables, queue, storage, and a worker that runs the builder | A row added by hand becomes a stored video, and a worker stopped halfway carries on | A Supabase project |
 | 5. Site | Sign-in, form, progress, My shorts, download with credits | A new account makes a stock short of each purpose without the terminal | — |
 | 6. Online for invited people | Site and worker on Railway, limits, error alerts | Five invited people each make a short | Final name, domain, Railway account, five testers |
@@ -41,12 +41,25 @@ It can't be pointed at food or entertainment by changing the prompt alone. These
 | `lib/places.ts` | Stops if the city has no saved places | Needed for travel only. Food and entertainment name no venue |
 | `stages/final-check.ts` | Checks place names and the city label | Keeps every check. Without a city, those two make sure that no place is named and no city is shown |
 | `lib/used-clips.ts` | One list for everyone, by city, for 30 days | By purpose when there is no city. In step 4, one list for each customer, or popular topics run out of footage |
-| `template/` | Words placed for Strae's app. The “stræ” end card is gone since step 2, so a single shot now lasts 8 seconds | Words stay clear of the TikTok and Reels buttons |
+| `template/` | Words placed for Strae's app. The “stræ” end card is gone since step 2, so a single shot now lasts 8 seconds | Words stay clear of the TikTok, Reels and Shorts buttons and captions. Done in step 3, as below |
 | `run.ts` | Reads typed commands, one short at a time | Checks a request object in `newRequest`, so the website can use the same rules |
 | `lib/gemini.ts` | Free plan, calls counted in a file | Free plan while building, and the paid one with `GEMINI_PLAN=paid` before outside customers use the site in step 6. In step 4, calls counted in the database |
 | `music.json` | All 13 tracks are marked as registered with Content ID | Tracks that aren't, because customers will post these videos |
 
 How the words should sound is in [writing-style.md](writing-style.md). Each purpose becomes one settings file in `shorts/purposes/`, holding its prompt text, moods, banned words and check questions. The stages stay shared. Travel finds and checks footage exactly as before. Its words and its ending changed on December 30, 2026, because Ishaan asked for a more human voice and no end card. On December 31, 2026 he brought over two changes from Strae: plainer words, and small logos in the background no longer reject a clip.
+
+### Where words can go
+
+One area works in all three apps, so customers get one file and post it where they like. The numbers are pixels to keep free on a 1080 × 1920 video, checked on December 31, 2026. The apps publish them for ads only, and a normal post looks much the same, so a look at a draft on a phone still decides.
+
+| App | Top | Bottom | Left | Right |
+| --- | --- | --- | --- | --- |
+| [TikTok](https://adkit.so/tools/safe-zones/tiktok) | 240 | 660 | 120 | 120, and 300 from row 840 down |
+| [Instagram Reels](https://www.socialync.io/tools/safe-zones/instagram-reels) | 269 | 672 | 65 | 65 |
+| [YouTube Shorts](https://www.socialync.io/tools/safe-zones/youtube-shorts) | 288 | 672 | 48 | 192 |
+| **Ours** | **330** | **672** | **120** | **192, and 300 from row 840 down** |
+
+A longer caption takes more room in TikTok, so a very long one may still reach the lowest words.
 
 ## How it fits together
 

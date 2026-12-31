@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { AbsoluteFill, Easing, interpolate, Series, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 import { video } from '../config.ts';
-import { OverlayWords, City } from './overlay.tsx';
+import { OverlayWords } from './overlay.tsx';
 import { colors, fadeSeconds, FONTS, label, shade, text, textArea, type VideoProps } from './layout.ts';
 
 // Rendering waits for it, and fails if it is missing.
@@ -22,11 +22,10 @@ export function QuickClip({ shots, cityLabel, style = 'captions', overlay }: Vid
           <Series.Sequence key={shot.file} durationInFrames={shot.frames}>
             <Video src={staticFile(shot.file)} muted disallowFallbackToOffthreadVideo style={{ width: '100%', height: '100%' }} />
             {!overlay && <Words text={shot.text} city={index === 0 ? cityLabel : null} />}
-            {overlay && index === 0 && cityLabel !== null && <City name={cityLabel} />}
           </Series.Sequence>
         ))}
       </Series>
-      {overlay && <OverlayWords shots={shots} style={style} overlay={overlay} />}
+      {overlay && <OverlayWords shots={shots} style={style} overlay={overlay} cityLabel={cityLabel} />}
     </AbsoluteFill>
   );
 }

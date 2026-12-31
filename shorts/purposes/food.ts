@@ -11,13 +11,14 @@ export const food: Purpose = {
     reader: 'someone who is getting hungry',
     mustShowExample: 'a bowl of noodle soup on a table',
     leaveOut: 'toppings, side dishes, steam, cutlery, hands and the time of day',
-    about: `Write about how people really eat: just one bite, sharing that isn't sharing, being full until dessert shows up. Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from.`,
+    moments: `Write about how people really eat: just one bite, sharing that isn't sharing, being full until dessert shows up.`,
+    about: `Name one real thing in the picture, such as the crust, the broth or the glaze, instead of a vague feeling. A cuisine such as Italian or Korean is fine to name. Say nothing about health, diets, ingredients you can't see, or where the food is from.`,
     examples: {
       'group-chat': ["them: u hungry / me: no / them: I'm getting pizza / me: omw", "me: just getting coffee / them: ok / them: that was an hour ago / me: they had cake / them: bring me some or don't come home"],
-      'this-or-that': ["Crust or cheese? / Crust / Cheese / You only get one", "Corner piece or middle? / Corner / Middle / Wrong answer btw"],
-      'top-3': ["Pizza slices, ranked / First slice / Last slice / Cold, next morning", "Reasons to order dessert / You're sad / You're happy / It's a weekday"],
+      'this-or-that': ['Crust or cheese? / Crust / Cheese / Which one?', 'Iced or hot? / Iced / Hot / Send your answers'],
+      'top-3': ['Noodles, ranked / Fried noodles / Noodle soup / Ramen with egg', 'Pizza toppings, ranked / Olives / Mushrooms / Extra cheese'],
       'one-line': ["me after saying I wasn't hungry", "how I look at the waiter coming with someone else's food"],
-      captions: ["Me: I'm not even hungry / Okay but look at that crust", "You said we'd share / That was before the cheese", "The noise that crust makes / Yeah, dinner's sorted"],
+      captions: ['Making the dough / Into the oven / Pizza night', 'Coffee first / Then a croissant'],
     },
     music: [
       'Calm suits coffee, tea, baking and slow cooking. Dreamy suits desserts and dinner by candlelight. Upbeat suits street food, grills, snacks and busy kitchens. Epic suits flames, big feasts and slow motion.',

@@ -41,7 +41,7 @@ const hash = (text: string) => createHash('sha256').update(text).digest('hex').s
 
 test("travel's instructions only change on purpose", () => {
   // A new QUESTIONS holds back every travel short that is already made.
-  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['3c1d2bbbdf00', '04d969d0b929', 'd073a55daf1f']);
+  assert.deepEqual([hash(scriptRules), hash(checkRules), QUESTIONS], ['7553ad1db500', 'd43576d10ae9', 'b2ab12705182']);
 });
 
 test('without a city, nobody is asked about one', () => {
@@ -128,8 +128,7 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
     env: { ANTHROPIC_API_KEY: 'a', PIXABAY_API_KEY: 'b', GEMINI_API_KEY: 'c', SHORTS_MAX_USD_PER_SHORT: '0.50', ...env },
     log: (line: string) => void lines.push(line),
     runFfmpeg: async (args: string[]) => {
-      const file = args.at(-1)!;
-      for (const part of file.includes('%d') ? [1, 2, 3, 4] : ['']) writeFileSync(file.replace('%d', String(part)), 'a picture');
+      writeFileSync(args.at(-1)!, 'a picture');
       return '';
     },
     fetch: (async (address, init) => {
@@ -139,7 +138,6 @@ function setUp(env: NodeJS.ProcessEnv = {}, screenText = 'Steam, then the first 
       const body = String(init!.body);
       sent.push(body);
       if (url.host === 'api.anthropic.com') return Response.json({ ...good, content: [{ type: 'text', text: JSON.stringify(styled ?? draft) }] });
-      if (!body.includes('"showsShot"')) return Response.json(saved('gemini-logos-pass'));
       return Response.json({ ...gemini, steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ ...seen, showsSubject: isDish.shift() ?? true }) }] }] });
     }) as typeof fetch,
   };
@@ -304,6 +302,21 @@ test('every example in the prompt is a video that our own checks accept', () => 
       }
     }
   }
+});
+
+test('only the chat and the single line may joke, and the rest are told to be plain', () => {
+  for (const purpose of Object.values(purposes)) {
+    for (const style of STYLES) {
+      const rules = scriptRulesFor(purpose, style);
+      const jokes = style === 'group-chat' || style === 'one-line';
+      assert.equal(rules.includes('no jokes, puns, wordplay or teasing'), !jokes, `${purpose.name} ${style}`);
+      assert.equal(rules.includes(purpose.script.moments), jokes, `${purpose.name} ${style}`);
+    }
+  }
+});
+
+test('small signs in the background are fine, and only a logo that stands out rejects a clip', () => {
+  for (const purpose of Object.values(purposes)) assert.match(checkRulesFor(purpose), /"logos": true only if .* stands out .*False for signs that are small, far away or in the background/);
 });
 
 test('each style has its own instructions, and every purpose has them all', () => {

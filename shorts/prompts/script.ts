@@ -39,26 +39,33 @@ const WORDS: Record<StyleName, string> = {
 - The first message makes sense by itself and is something people really send.`,
   'this-or-that': `The style: this or that
 - Two shots go head to head, and viewers pick a side in the comments.
-- "headline" is the question, at most ${words.headline} characters, such as "Crust or cheese?". It has two sides that people really argue about, and both belong to the topic.
-- There are exactly 2 shots, one for each side, in the order of the question. "label" names the side, in 1 to 3 words and at most ${words.label} characters. Its clips have to show that side clearly.
-- "closer" comes at the end, at most ${words.closer} characters. It teases the viewer into picking, and never says which side is right.`,
+- "headline" is a plain question with the two sides in it, at most ${words.headline} characters, such as "Rooftop or street level?". Both sides belong to the topic and both look good. A hard choice is a good one.
+- There are exactly 2 shots, one for each side, in the order of the question. "label" names the side, in 1 to 3 words and at most ${words.label} characters. The two pictures look as different as they can. First look at what the clips show, and then choose the sides.
+- "closer" comes at the end, at most ${words.closer} characters. It plainly asks for an answer, such as "Which one?" or "Send your answers", and never says which side is right.`,
   'top-3': `The style: a top 3
-- "headline" says what is ranked, at most ${words.headline} characters. Rank moments, habits or excuses that people recognize, not dishes or sights by quality.
+- "headline" opens the video and only says what is ranked, at most ${words.headline} characters. It ends with "ranked", such as "Views, ranked" or "Noodles, ranked". Never add what it is ranked by.
 - There are exactly 3 shots, in the order they are shown: third place first, first place last. Our code writes the numbers, so leave them out.
-- "label" is the entry, at most ${words.label} characters. The first two are fair picks. First place is the one nobody expects and everybody agrees with.
-- Each label has to fit what its clips show.`,
+- "label" plainly names what is ranked, in at most 5 words and ${words.label} characters, such as "Taxis at night" or "Beach with palm trees". It has to be what its clips show.
+- Everything ranked is the same kind of thing, and each looks different from the others. First look at what the clips show, and then choose what to rank. Never rank something no clip shows.
+- Third place is strong enough to stop people scrolling. Second place is the one people will say should have won. First place is the most impressive picture.`,
   'one-line': `The style: one line over fast cuts
 - One line stays on screen for the whole video while short shots play. Together they are the joke: the line says one thing, and the footage shows how it really went.
 - "headline" is that line, at most ${words.headline} characters. It reads like the text people put over their own videos, such as "me when" or "how I look at", in lowercase if that sounds right. It is about the viewer's own habits.
 - The shots all show the same subject in different ways, close up and moving.`,
   captions: `Text on screen ("screenText")
-- At most ${quickClip.maxTextLength} characters, in sentence case. Aim for 3 to 8 words.
+- At most ${quickClip.maxTextLength} characters, in sentence case. Aim for 1 to 5 words.
 - It can be null when a shot is better without words.
-- The first line decides whether people keep watching. It names a small, true thing that viewers recognize in themselves, or starts a thought they want to see finished. It never introduces the topic, describes the picture or greets anyone.
-- All the lines are one thought, told in order. The next line adds to it or turns it around, and the last one is the payoff. A line that would fit any other video is a wasted line.
-- One joke per video is enough. The other lines can be plain remarks. If a joke would be forced, make every line plain.
-- Each line has to make sense with its own shot, and not explain it. Viewers can see the picture.`,
+- Each line plainly says what is in its shot or what you would do there, such as "Morning walk" or "Lunch by the water". One or two words are enough.
+- The lines follow the order in which someone would do or see these things.
+- Start each line with a different word.`,
 };
+
+/** A chat and a single line are built around a punchline. The words of every other style are plain. */
+const hasJoke = (name: StyleName) => name === 'group-chat' || name === 'one-line';
+
+const JOKE_VOICE = 'Write the way people text: short, dry and understated. There is one punchline in the whole video, and every other word is plain. Never pile on a second joke, a pun or wordplay.';
+const PLAIN_VOICE =
+  'Write the way someone captions their own video for friends: short, plain and ordinary. Naming what is in the picture is fine, and so is a line of one or two words. If the plain line feels boring, keep it. The pictures do the work. Never try to be clever, cute, poetic or dramatic: no jokes, puns, wordplay or teasing, no feelings about the view or the food such as goosebumps or swooning, no slogans, and nothing that gives a thing a personality.';
 
 function countRule({ minShots, maxShots }: StyleRules): string {
   if (minShots === maxShots) return `Write exactly ${maxShots} shots, and each shows something different.`;
@@ -89,12 +96,14 @@ ${WORDS[name]}
 
 What every word on screen has to follow
 - State no facts: no numbers, dates, prices, opening hours, distances, history, records or rankings, and no claims such as free, quiet, empty, best or oldest. No exclamation marks, emoji, hashtags or quotation marks.
-- This is stock footage. Never write as if you filmed it, made it, tasted it or were there, such as "I tried this" or "we went back". "Me" and "you" are fine in a joke about what everybody does.
+- This is stock footage. Never write as if you filmed it, made it, tasted it or were there, such as "I tried this" or "we went back".${hasJoke(name) ? ' "Me" and "you" are fine in a joke about what everybody does.' : ''}
 - Don't say what someone in the footage thinks, and don't recommend a business.
-- Like a funny friend who doesn't try hard: relatable, dry and a little understated. Speak to ${script.reader}. Use everyday words and contractions.
+- Speak to ${script.reader}. ${hasJoke(name) ? JOKE_VOICE : PLAIN_VOICE}
+- Use everyday words. If nobody would type it in a text to a friend, write it plainer. Never write the same line twice.
+- Only name a time of day or its light, such as "Sunset", if the text of one of the clips you chose for it does.
 - Before you answer, read each line as if a friend had sent it. If it sounds like an ad, a poem or a caption generator, write it again. Avoid orders that sell a feeling ("Savor the moment", "Let the city..."), "not just X but Y", lists of three, dashes, and words such as magic, bliss, symphony, unforgettable, hidden gem and golden glow. Avoid worn-out openings too, such as "POV", "Wait for it", "This is your sign" and "Tell me you".
-- ${script.about}
-- These examples show the tone. Each is one whole video, with its parts split by a slash. Never reuse them or their jokes:
+- ${hasJoke(name) ? `${script.moments} ` : ''}${script.about}
+- These examples show the tone. Each is one whole video, with its parts split by a slash. ${hasJoke(name) ? 'Never reuse them or their jokes' : 'Use lines like them, but only where the clips fit'}:
 ${script.examples[name].map((example) => `  - ${example}`).join('\n')}
 
 ${isCaptions ? (hasCity ? PLACES : NO_PLACES) : NO_NAMES}

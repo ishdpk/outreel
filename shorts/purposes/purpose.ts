@@ -40,8 +40,10 @@ export type Purpose = {
     mustShowExample: string;
     /** What not to ask of a clip unless its own text says it has it. */
     leaveOut: string;
-    /** What the words on screen are about. How they sound is the same for every purpose. */
+    /** What the words on screen can name and what they leave out. How they sound is the same for every purpose. */
     about: string;
+    /** What the joke can be about, in the two styles that have one. */
+    moments: string;
     /** For each style, a few whole videos: the lines of one are split by " / ". Claude is told never to reuse them. */
     examples: Record<StyleName, string[]>;
     /** Which moods suit which scenes, one line each. */

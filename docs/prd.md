@@ -44,7 +44,7 @@ Mood is calm, dreamy, upbeat or epic, or left to the builder. Animated shorts re
 
 | Look | Short type | Length | What it is | State today |
 | --- | --- | --- | --- | --- |
-| Stock | Quick clip | 8–15 s | 1 to 5 shots in one of four styles: a group chat, this or that, a top 3, or one line over fast cuts. Chosen by Ishaan on December 30, 2026. Captions on each shot are still there on request | Built for travel and food |
+| Stock | Quick clip | 8–15 s | 1 to 5 shots in one of four styles: a group chat, this or that, a top 3, or one line over fast cuts. Chosen by Ishaan on December 30, 2026. Captions on each shot are still there on request | Built for all three purposes |
 | Animated | One subject | 18–20 s | One landmark, dish or night out, with one checked fact | Planned for Strae |
 | Animated | A few | 15–20 s | Three subjects, one fact each | Planned for Strae |
 | Animated | Four ways | 12–14 s | Four scenes cut on the beat, no facts | Planned for Strae |

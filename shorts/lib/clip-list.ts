@@ -32,8 +32,18 @@ export function listSearches(topic: string, { city, country }: Home): string[] {
 }
 
 /** The searches for a topic without a city. `choice` is what the person added to it, such as a setting. */
-export function topicSearches(topic: string, { search }: TopicRules, choice: string[]): string[] {
-  return asSearches([topic, ...(wordsOf(topic).includes(search) ? [] : [`${topic} ${search}`]), ...choice.slice(0, 1).map((words) => `${topic} ${words}`)]);
+export function topicSearches(topic: string, { search, sameAs }: TopicRules, choice: string[]): string[] {
+  const other = groupsOf(topic, sameAs).flatMap(({ names, said }) => names.find((name) => name !== said) ?? []).slice(0, 1);
+  return asSearches([topic, ...(search === null || wordsOf(topic).includes(search) ? [] : [`${topic} ${search}`]), ...other, ...choice.slice(0, 1).map((words) => `${topic} ${words}`)]);
+}
+
+/** The groups of words for one thing that a topic names, and how it says it. The longest way counts. */
+function groupsOf(topic: string, sameAs: string[][]): { names: string[]; said: string }[] {
+  const words = wordsIn(topic);
+  return sameAs.flatMap((names) => {
+    const said = names.filter((name) => wordsIn(name).every((word) => words.includes(word))).sort((a, b) => b.length - a.length)[0];
+    return said === undefined ? [] : [{ names, said }];
+  });
 }
 
 function asSearches(all: string[]): string[] {
@@ -64,17 +74,22 @@ type TopicRules = NonNullable<Purpose['topic']>;
  * The clips Claude can write for when there is no city, wherever they were filmed. Those with more of
  * the topic's words come first, and then those that fit what the person added to it.
  */
-export function listTopicClips(found: FoundClip[], topic: string, { vague }: TopicRules, choice: string[], used: Set<string>, plan: GeminiPlan, seconds: Record<number, number> = shotSeconds): FoundClip[] {
+export function listTopicClips(found: FoundClip[], topic: string, { vague, sameAs }: TopicRules, choice: string[], used: Set<string>, plan: GeminiPlan, seconds: Record<number, number> = shotSeconds): FoundClip[] {
   const shortest = Math.min(...Object.values(seconds));
   const empty = new Set([...VAGUE, ...wordsIn(vague.join(' '))]);
-  const wanted = wordsIn(topic).filter((word) => !empty.has(word));
+  const groups = groupsOf(topic, sameAs);
+  // A word of a group counts even if it says little alone, such as the game in "video game".
+  const inGroups = new Set(groups.flatMap(({ said }) => wordsIn(said)));
+  const wanted = wordsIn(topic).filter((word) => inGroups.has(word) || !empty.has(word));
   const ranked = [...new Map(found.map((clip) => [clipKey(clip), clip])).values()]
     .filter((clip) => canUse(clip, shortest, used, plan))
     .map((clip) => {
       const words = new Set(wordsIn(clip.about));
+      const has = (name: string) => wordsIn(name).every((word) => words.has(word));
+      const namesGroupOf = (word: string) => groups.some(({ names, said }) => wordsIn(said).includes(word) && names.some(has));
       return {
         clip,
-        shared: wanted.filter((word) => words.has(word)).length,
+        shared: wanted.filter((word) => (inGroups.has(word) ? namesGroupOf(word) : words.has(word))).length,
         isChosen: choice.some((phrase) => wordsIn(phrase).every((word) => words.has(word))),
       };
     })
